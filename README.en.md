@@ -25,7 +25,7 @@ Speech is recognized on-device by Sber's **GigaAM v3**; audio never leaves your 
 
 ## Features
 
-- **Offline recognition** with GigaAM v3. Whisper Large-v3 Turbo and Medium are available for English.
+- **Offline recognition** with GigaAM v3. Whisper Large-v3 Turbo for Russian writes English terms in Latin script more often. Whisper Large-v3 Turbo and Medium are available for English.
 - **Speech cleanup** that keeps the speaker's words. If the model drops a number or invents a word, a validator inserts the text without its edits.
 - **Long dictations** are cleaned in chunks and inserted as paragraphs.
 - **Three processing options:** a local model picked for your Mac's memory; OpenRouter, OpenAI, Anthropic, DeepSeek or Ollama; any OpenAI-compatible corporate gateway.
