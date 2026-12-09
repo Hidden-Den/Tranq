@@ -98,14 +98,22 @@ public struct GroundingValidator {
 
         // На уровнях очистки и переписывания исходные числа сохраняются,
         // кроме тех, что говорящий сам исправил: «10 процентов, нет, 15»
+        // Порядковое цифрой с наращением и словом одно число: «1-я сущность» и «первая сущность».
+        // Количественное с порядковым не сходится: «вторую» не «двух»
+        let inputOrdinals = ordinalValues(in: trimmedInput)
+        let outputOrdinals = ordinalValues(in: sanitizedOutput)
+        let inputOrdinalDigits = ordinalDigits(in: trimmedInput)
+        let outputOrdinalDigits = ordinalDigits(in: sanitizedOutput)
         if isClean || isRewrite {
             let corrected = correctedNumbers(in: trimmedInput)
-            for num in inputNumbers.sorted() where !outputNumbers.contains(num) && !corrected.contains(num) {
+            for num in inputNumbers.sorted() where !outputNumbers.contains(num) && !corrected.contains(num)
+                && !(inputOrdinalDigits.contains(num) && outputOrdinals.contains(num)) {
                 return .rejected(reason: "Пропущено исходное число \(num)")
             }
         }
 
-        for num in outputNumbers.sorted() where !inputNumbers.contains(num) {
+        for num in outputNumbers.sorted() where !inputNumbers.contains(num)
+            && !(outputOrdinalDigits.contains(num) && inputOrdinals.contains(num)) {
             return .rejected(reason: "Модель придумала число \(num), отсутствовавшее в речи")
         }
 
@@ -434,8 +442,11 @@ public struct GroundingValidator {
             if letters.count >= 3, readings.contains(letters) { return true }
             let wordKey = Phonetics.soundKey(word)
             // Короткий термин вроде RAG: скелет из двух согласных, поэтому нужно точное написание
+            // Падежное окончание не мешает: «в опере» это Opera, «на Озоне» это Ozon
             if wordKey.count == 2, readings.contains(where: {
-                Phonetics.soundKey($0) == wordKey && Phonetics.transliterateToCyrillic($0) == word
+                guard Phonetics.soundKey($0) == wordKey else { return false }
+                let spoken = Phonetics.transliterateToCyrillic($0)
+                return spoken == word || (spoken.count >= 4 && caseStem(spoken) == caseStem(word))
             }) { return true }
             guard wordKey.count >= 3 else { continue }
             for reading in readings {
@@ -450,6 +461,14 @@ public struct GroundingValidator {
             }
         }
         return false
+    }
+
+    /// Слово без конечных гласных, как основа для сверки падежей: «опере» и «опера» дают «опер».
+    private static func caseStem(_ word: String) -> Substring {
+        let vowels: Set<Character> = ["а", "е", "и", "о", "у", "ы", "э", "ю", "я"]
+        var end = word.endIndex
+        while end > word.startIndex, vowels.contains(word[word.index(before: end)]) { end = word.index(before: end) }
+        return word[..<end]
     }
 
     /// Русские слова речи в нижнем регистре, без знаков.
@@ -761,6 +780,22 @@ public struct GroundingValidator {
             }
         }
         return tokens
+    }
+
+    /// Значения порядковых числительных словом: «первая» даёт 1.
+    static func ordinalValues(in text: String) -> Set<String> {
+        let words = text.lowercased().replacingOccurrences(of: "ё", with: "е").split(whereSeparator: { !$0.isLetter })
+        return Set(words.compactMap { NumberNormalizer.ordinalValue(String($0)).map(String.init) })
+    }
+
+    /// Порядковые цифрой с наращением: «1-я», «3-го» дают 1 и 3.
+    static func ordinalDigits(in text: String) -> Set<String> {
+        let pattern = #"(?<!\d)(\d+)-(?:[а-яё]{1,3})(?![а-яё])"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let ns = text.lowercased() as NSString
+        return Set(regex.matches(in: ns as String, range: NSRange(location: 0, length: ns.length)).compactMap {
+            Int(ns.substring(with: $0.range(at: 1))).map(String.init)
+        })
     }
 
     /// Слова, которыми говорящий отменяет только что сказанное число.

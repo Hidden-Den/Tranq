@@ -63,6 +63,17 @@ struct ChunkedCleanupTests {
         #expect(result.fallback == nil)
     }
 
+    /// Модель склеила абзацы куска в один: абзацы ставятся заново тем же правилом, что на этапе 1.
+    /// Ответ со своими переводами строк и кусок без абзацев остаются как есть.
+    @Test func mergedParagraphsAreRestored() {
+        let input = "Первое. Второе. Третье.\n\nЧетвёртое. Пятое."
+        let merged = "Первое. Второе. Третье. Четвёртое. Пятое."
+        #expect(ThoughtSynthesizer.restoringParagraphs(merged, input: input) == input)
+        #expect(ThoughtSynthesizer.restoringParagraphs("Первое.\nВторое. Третье. Четвёртое.", input: input)
+            == "Первое.\nВторое. Третье. Четвёртое.")
+        #expect(ThoughtSynthesizer.restoringParagraphs(merged, input: "Первое. Второе. Третье. Четвёртое. Пятое.") == merged)
+    }
+
     /// Модель потеряла число в одном куске: валидатор отклоняет только его,
     /// и он вставляется как сказан, а соседи остаются чистыми.
     @Test func rejectedPieceFallsBackAlone() async {

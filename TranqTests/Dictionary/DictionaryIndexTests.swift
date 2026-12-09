@@ -82,6 +82,14 @@ final class DictionaryIndexTests: XCTestCase {
         XCTAssertEqual(idx.apply(to: "deploy to Cooper Netties now", language: .en).text, "deploy to Kubernetes now")
     }
 
+    /// Распознавание русской речи пишет термин кривой латиницей: английский вариант его исправляет.
+    /// Исправления регистра английской диктовки в русской речи нет.
+    func testLatinVariantAppliesInRussianDictation() {
+        XCTAssertEqual(idx.apply(to: "Подняли Cooper Netties вчера.", language: .ru).text, "Подняли Kubernetes вчера.")
+        XCTAssertEqual(idx.apply(to: "залей в github", language: .ru).text, "залей в github")
+        XCTAssertEqual(idx.apply(to: "push it to cooper", language: .ru).text, "push it to cooper")
+    }
+
     func testEmptyTextUnchanged() {
         let r = idx.apply(to: "", language: .ru)
         XCTAssertEqual(r.text, "")
@@ -165,9 +173,10 @@ final class DictionaryIndexTests: XCTestCase {
 
     // MARK: - Languages, priority, disabling
 
+    /// Русские варианты в английской речи не срабатывают. Обратное с 09.12.2026 разрешено:
+    /// латиница в русской речи сверяется с английскими вариантами, тест выше.
     func testLanguageIsolation() {
         XCTAssertEqual(idx.apply(to: "кубер", language: .en).text, "кубер")
-        XCTAssertEqual(idx.apply(to: "cooper netties", language: .ru).text, "cooper netties")
     }
 
     func testPackOrderDecides() {

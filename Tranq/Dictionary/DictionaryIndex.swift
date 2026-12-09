@@ -170,6 +170,18 @@ struct DictionaryIndex {
                 continue
             }
 
+            // Латиница в русской речи сверяется с английскими вариантами: распознавание пишет
+            // «Exell» вместо Excel. Только точное совпадение, без исправления регистра.
+            if language == .ru, token.lower.first?.isASCII == true, let latin = tables[.en],
+               let match = exactMatch(at: i, tokens: tokens, text: text, table: latin) {
+                let last = tokens[i + match.length - 1]
+                let c = match.candidate
+                emit(token.range.lowerBound..<last.range.upperBound, c.spelling, c.entryKey, c.variant, .variant)
+                handled.formUnion(i..<(i + match.length))
+                i += match.length
+                continue
+            }
+
             if language == .ru, let form = formMatch(token.lower, table: table) {
                 emit(token.range, form.replacement, form.candidate.entryKey, form.candidate.variant, .variant)
                 handled.insert(i)

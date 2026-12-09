@@ -158,7 +158,8 @@
           "майэскюэль",
           "май эс кью эл",
           "маэскюэль",
-          "майсиквел"
+          "майсиквел",
+          "майскюэл"
         ]
       }
     },
@@ -589,7 +590,7 @@
       "spelling" : "SwiftUI",
       "variants" : {
         "en" : [
-
+          "swift u"
         ],
         "ru" : [
           "свифт юай",
@@ -746,7 +747,8 @@
         ],
         "ru" : [
           "реакт",
-          "риакт"
+          "риакт",
+          "рект"
         ]
       }
     },
@@ -774,7 +776,8 @@
 
         ],
         "ru" : [
-          "ангуляр"
+          "ангуляр",
+          "ангулер"
         ]
       }
     },
@@ -803,7 +806,8 @@
 
         ],
         "ru" : [
-          "джэнго"
+          "джэнго",
+          "дженго"
         ]
       }
     },
@@ -909,7 +913,8 @@
         ],
         "ru" : [
           "апи",
-          "эй пи ай"
+          "эй пи ай",
+          "аппи"
         ]
       }
     },
@@ -1123,7 +1128,8 @@
         "ru" : [
           "джей дабл ю ти",
           "джейдаблюти",
-          "дживи ти"
+          "дживи ти",
+          "джейдаблти"
         ]
       }
     },
@@ -1283,7 +1289,7 @@
       "spelling" : "Cloudflare",
       "variants" : {
         "en" : [
-
+          "cloud flir"
         ],
         "ru" : [
           "клаудфлер",
@@ -1470,7 +1476,8 @@
         ],
         "ru" : [
           "графана",
-          "графаны"
+          "графаны",
+          "графан"
         ]
       }
     },
@@ -1541,7 +1548,8 @@
         ],
         "ru" : [
           "убунту",
-          "убунта"
+          "убунта",
+          "убунт"
         ]
       }
     },
@@ -1703,7 +1711,8 @@
         ],
         "ru" : [
           "вебсторм",
-          "веб сторм"
+          "веб сторм",
+          "веб-сторм"
         ]
       }
     },
@@ -1833,7 +1842,8 @@
         ],
         "ru" : [
           "хоумбрю",
-          "хомбрю"
+          "хомбрю",
+          "хомбри"
         ]
       }
     },
@@ -1891,7 +1901,8 @@
 
         ],
         "ru" : [
-          "вебсокет"
+          "вебсокет",
+          "вибсокет"
         ]
       }
     },
@@ -1989,11 +2000,13 @@
       "spelling" : "Arduino",
       "variants" : {
         "en" : [
-          "are dweeno"
+          "are dweeno",
+          "arduin"
         ],
         "ru" : [
           "ардуино",
-          "ардуина"
+          "ардуина",
+          "ордуин"
         ]
       }
     },
@@ -2004,7 +2017,7 @@
       "spelling" : "JetBrains",
       "variants" : {
         "en" : [
-
+          "jetbrins"
         ],
         "ru" : [
           "джетбрейнс",
@@ -2023,7 +2036,8 @@
         ],
         "ru" : [
           "стэк оверфлоу",
-          "стек оверфлоу"
+          "стек оверфлоу",
+          "стекловер"
         ]
       }
     },
@@ -2096,7 +2110,8 @@
           "пул реквесты",
           "пулреквест",
           "пулреквеста",
-          "пулреквесты"
+          "пулреквесты",
+          "пул реквисты"
         ]
       }
     },
@@ -2128,6 +2143,947 @@
         "ru" : [
           "эскейп",
           "искейп"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "CI",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "сиай",
+          "сай"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Java",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Dart",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "дарт"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Flutter",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "React Native",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "реакт нейтив"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Nuxt",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "накст"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Astro",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Deno",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "дено"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Bun",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Traefik",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "трейфик"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Proxmox",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "проксмокс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "VMware",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "вмвэр"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "VirtualBox",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "виртуалбокс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "WSL",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Arch Linux",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "CentOS",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "центос",
+          "сентос"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "KDE",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "systemd",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "системди"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "VPS",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "впс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "VDS",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Wi-Fi",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "вайфай"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Bluetooth",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "блютуз"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "USB-C",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "HDMI",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "SSD",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "RAM",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "CPU",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Apple Silicon",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "ARM",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Wails",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "вейлс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Tauri",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "таури"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Qt",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "кьют"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Jest",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "джест"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Vitest",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "витест"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Playwright",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "плейрайт"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Cypress",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "сайпресс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Selenium",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "селениум"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "pytest",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "пайтест"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "ESLint",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "эслинт"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Prettier",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "притиер"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Gradle",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "градл"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Maven",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "мейвен"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "CMake",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "симейк"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "LLVM",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "CocoaPods",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "кокоаподс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Sublime Text",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Warp",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "ворп"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "iTerm",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "айтерм"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "tmux",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "тимукс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Docker Hub",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "DevOps",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "девопс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "SRE",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "QA",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "кьюэй"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "README",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "ридми"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Markdown",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "маркдаун"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "CSV",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "DOCX",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "докх"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "XLSX",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "иксэлэсикс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "URL",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "IP",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "айпи"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "localhost",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "локалхост"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "merge request",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "мердж реквест",
+          "мерч реквест"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Go",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Wireshark",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "вайршарк"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Nextcloud",
+      "variants" : {
+        "en" : [
+          "nix cloud"
+        ],
+        "ru" : [
+          "некстклауд"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "S3",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Amazon S3",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
         ]
       }
     }

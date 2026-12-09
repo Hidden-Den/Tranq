@@ -8,7 +8,7 @@
 | :--- | :--- |
 | Платформа | macOS 13.5+, только Apple Silicon |
 | Приложение | Swift, SwiftUI, AppKit; проект `Tranq.xcodeproj` с синхронизированными группами |
-| Распознавание | GigaAM v3 RNN-T через [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), Swift-пакет `Packages/TranscribeCppBinary`; Whisper через `whisper-cli` |
+| Распознавание | GigaAM v4 RNN-T через [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), Swift-пакет `Packages/TranscribeCppBinary`; Whisper через `whisper-cli` |
 | Локальная очистка | `llama-server` из llama.cpp, модели GGUF с Hugging Face |
 | Внешняя очистка | HTTP API в формате OpenAI или Anthropic |
 | Горячие клавиши | Carbon Event Manager для сочетаний, `CGEventTap` для модификаторов и `Fn` |

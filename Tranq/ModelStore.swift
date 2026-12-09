@@ -19,7 +19,7 @@ extension RecognitionModel {
         languageCode: "ru",
         fileName: "gigaam",
         isBundled: true,
-        sizeMB: 273,
+        sizeMB: 255,
         downloadURL: nil
     )
     /// Whisper для русской речи: англицизмы пишет латиницей вдвое чаще GigaAM,

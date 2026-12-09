@@ -17,8 +17,8 @@ APP_DIR="$ROOT/Tranq"
 LLAMA_DIR="$ROOT/Vendor/llama"
 CACHE_DIR="${TRANQ_DEPS_CACHE:-$ROOT/build/deps-cache}"
 
-GIGAAM_URL="https://huggingface.co/memoravox/gigaam-v3-e2e-rnnt-gguf/resolve/main/gigaam-v3-e2e-rnnt-Q8_0.gguf"
-GIGAAM_SHA256="78d63b47723b7f8d78c6113a6ef983b5a86e2a86f6c273e1f5cb6967b1c4467a"
+GIGAAM_URL="https://huggingface.co/handy-computer/gigaam-v4-e2e-rnnt-gguf/resolve/442d9ac7b0e71f6db48ad8021600a51bf48509c8/gigaam-v4-e2e-rnnt-Q8_0.gguf"
+GIGAAM_SHA256="debd6179b9948beba5c60c0944285e577f732610dd50dee1233884e4b46e3e29"
 
 LLAMA_TAG="b12441"
 LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/llama-${LLAMA_TAG}-bin-macos-arm64.tar.gz"

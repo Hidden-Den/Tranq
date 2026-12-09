@@ -130,5 +130,16 @@ enum TranscribeEngineTests {
         func realSpeechIsKept(_ segment: String) {
             #expect(!TranscribeEngine.isHallucination(segment))
         }
+
+        /// GigaAM v4 на записи без речи отвечает одним «Oh.»: такой ответ пустой.
+        @Test(arguments: ["Oh.", "oh", " Uh. "])
+        func lonelyInterjectionIsNoise(_ text: String) {
+            #expect(TranscribeEngine.isNoiseOnly(text))
+        }
+
+        @Test(arguments: ["Oh, привет.", "Ох.", "Ok.", "Нет.", ""])
+        func otherAnswersAreKept(_ text: String) {
+            #expect(!TranscribeEngine.isNoiseOnly(text))
+        }
     }
 }
