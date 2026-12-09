@@ -256,7 +256,8 @@
         ],
         "ru" : [
           "бихэнс",
-          "беханс"
+          "беханс",
+          "биханс"
         ]
       }
     },
@@ -478,7 +479,7 @@
       "spelling" : "Google Fonts",
       "variants" : {
         "en" : [
-
+          "google font"
         ],
         "ru" : [
           "гугл фонтс"
@@ -593,7 +594,7 @@
       "spelling" : "Heroicons",
       "variants" : {
         "en" : [
-
+          "hiro ikons"
         ],
         "ru" : [
           "хиро айконс"
@@ -683,7 +684,8 @@
         ],
         "ru" : [
           "пенпот",
-          "пен пот"
+          "пен пот",
+          "пенпод"
         ]
       }
     },
@@ -756,6 +758,48 @@
           "динамик айленд",
           "динамик айлэнд",
           "динамик айланд"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Sketch",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Affinity",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "аффинити"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Adobe Acrobat",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
         ]
       }
     }

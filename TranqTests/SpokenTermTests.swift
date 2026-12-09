@@ -19,6 +19,15 @@ struct SpokenTermTests {
         #expect(!GroundingValidator.soundsSpoken("RAG", words: ["рог"]))
     }
 
+    /// Замер 09.12.2026: «переливать в этот оперу» стало «в Opera» и было отклонено.
+    /// Короткий термин в падеже принимается, другое слово с тем же скелетом нет.
+    @Test func shortTermInOtherCaseIsAccepted() {
+        #expect(GroundingValidator.soundsSpoken("Opera", words: ["оперу"]))
+        #expect(GroundingValidator.soundsSpoken("Ozon", words: ["озоне"]))
+        #expect(!GroundingValidator.soundsSpoken("Opera", words: ["пора"]))
+        #expect(!GroundingValidator.soundsSpoken("RAG", words: ["рога"]))
+    }
+
     @Test func termWrittenFromItsRussianSoundIsAccepted() {
         #expect(validate("Расскажи про линиар и как его настроить", "Расскажи про Linear и как его настроить")
                 == .valid(sanitizedText: "Расскажи про Linear и как его настроить"))

@@ -48,6 +48,21 @@ struct VoiceIntelligencePhase2Tests {
         #expect(NumberNormalizer.normalize("Дедлайн первое марта.").contains("1 марта"))
     }
 
+    /// Этап 1 оставляет одиночное «один» словом: GigaAM v4 сам пишет счёт цифрами,
+    /// а «одно и то же» или «один из» цифрой меняли смысл. Числа из нескольких слов
+    /// и даты переводятся как раньше; без флага, как в валидаторе, «один» тоже цифра.
+    @Test func stageOneKeepsLoneOneAsWord() {
+        #expect(NumberNormalizer.normalize("Нужно только одно, чтобы работало.", keepLoneOne: true)
+            == "Нужно только одно, чтобы работало.")
+        #expect(NumberNormalizer.normalize("Почему там один из двух?", keepLoneOne: true) == "Почему там один из 2?")
+        #expect(NumberNormalizer.normalize("Каждый месяц одно и то же.", keepLoneOne: true) == "Каждый месяц одно и то же.")
+        #expect(NumberNormalizer.normalize("Двадцать один день.", keepLoneOne: true) == "21 день.")
+        #expect(NumberNormalizer.normalize("Один миллион.", keepLoneOne: true) == "1000000.")
+        #expect(NumberNormalizer.normalize("С первого января.", keepLoneOne: true) == "С 1 января.")
+        #expect(NumberNormalizer.normalize("Почему там один из двух?") == "Почему там 1 из 2?")
+        #expect(ThoughtSynthesizer.stageOne("Ещё одна небольшая история.") == "Ещё одна небольшая история.")
+    }
+
     @Test func normalizerKeepsScaleAfterFractionWord() {
         #expect(NumberNormalizer.normalize("Бюджет полтора миллиона.") == "Бюджет полтора миллиона.")
         #expect(NumberNormalizer.normalize("Бюджет два миллиона.").contains("2000000"))

@@ -40,7 +40,8 @@
         ],
         "ru" : [
           "вотсап",
-          "вацап"
+          "вацап",
+          "ватцеп"
         ]
       }
     },
@@ -65,7 +66,7 @@
       "spelling" : "Microsoft Teams",
       "variants" : {
         "en" : [
-
+          "microsoft team"
         ],
         "ru" : [
           "майкрософт тимс",
@@ -196,7 +197,7 @@
       "spelling" : "Google Drive",
       "variants" : {
         "en" : [
-
+          "google disk"
         ],
         "ru" : [
           "гугл драйв",
@@ -254,7 +255,7 @@
       "spelling" : "Excel",
       "variants" : {
         "en" : [
-
+          "exell"
         ],
         "ru" : [
           "ексель"
@@ -374,7 +375,8 @@
 
         ],
         "ru" : [
-          "трелло"
+          "трелло",
+          "трело"
         ]
       }
     },
@@ -414,11 +416,13 @@
       "spelling" : "Monday.com",
       "variants" : {
         "en" : [
-          "monday dot com"
+          "monday dot com",
+          "mandicom"
         ],
         "ru" : [
           "манди ком",
-          "монди ком"
+          "монди ком",
+          "мондиком"
         ]
       }
     },
@@ -519,7 +523,8 @@
         ],
         "ru" : [
           "тайпформ",
-          "тайп форм"
+          "тайп форм",
+          "тайпферм"
         ]
       }
     },
@@ -548,7 +553,9 @@
         ],
         "ru" : [
           "вебфлоу",
-          "веб флоу"
+          "веб флоу",
+          "витфлоу",
+          "веб-флоу"
         ]
       }
     },
@@ -736,7 +743,8 @@
 
         ],
         "ru" : [
-          "пинтерест"
+          "пинтерест",
+          "пинтерист"
         ]
       }
     },
@@ -850,7 +858,8 @@
         ],
         "ru" : [
           "пэйпал",
-          "пей пал"
+          "пей пал",
+          "пейпал"
         ]
       }
     },
@@ -965,7 +974,9 @@
         ],
         "ru" : [
           "файрфокс",
-          "фаерфокс"
+          "фаерфокс",
+          "фаерфикс",
+          "файерфикс"
         ]
       }
     },
@@ -995,7 +1006,8 @@
         ],
         "ru" : [
           "битвардэн",
-          "бит вардэн"
+          "бит вардэн",
+          "битварден"
         ]
       }
     },
@@ -1010,7 +1022,8 @@
         ],
         "ru" : [
           "рейкаст",
-          "рэйкаст"
+          "рэйкаст",
+          "рейкост"
         ]
       }
     },
@@ -1085,7 +1098,719 @@
           "линиар",
           "линяр",
           "линеара",
-          "линиара"
+          "линиара",
+          "линияр",
+          "ленияр",
+          "линер"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Google",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "гугл"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Logitech",
+      "variants" : {
+        "en" : [
+          "logi tech"
+        ],
+        "ru" : [
+          "лоджитек"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Microsoft",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "майкрософт",
+          "микрософт"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Apple",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "эпл"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Amazon",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "амазон"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Samsung",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "самсунг"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Xiaomi",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "сяоми",
+          "ксиаоми"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Huawei",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "хуавей",
+          "хуави"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Tesla",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "iPhone",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "iPad",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "AirPods",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "эйрподс",
+          "аирподс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Apple Watch",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "PlayStation",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "плейстейшн"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Xbox",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Nintendo",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "нинтендо"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Steam",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "стим"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Nike",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Adidas",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "адидас"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "IKEA",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "икеа"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Starbucks",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "старбакс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "McDonald's",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "макдоналдс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "AliExpress",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "алиэкспресс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Wildberries",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "вайлдберриз"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "eBay",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "ибей"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Threads",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "тредс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Arc",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "арк"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Brave",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "брейв"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Microsoft Edge",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "майкрософт эдж"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Keynote",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "кейноут"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "OBS",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "CapCut",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "капкат"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Final Cut Pro",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "DaVinci Resolve",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "давинчи резолв"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Logic Pro",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Ableton",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "эйблтон"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "GarageBand",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Hetzner",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "хетцнер"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Typebot",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "тайпбот",
+          "тайбот",
+          "тайбэт"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Grammarly",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "грамарли",
+          "грамали"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "DeepL",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "дипл",
+          "дипэйл"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Google Translate",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Google Maps",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "гугл мапс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "App Store",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "апстер"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Google Play",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "TestFlight",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "тестфлайт"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "WeChat",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "вичат"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Snapchat",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "снэпчат",
+          "снепчет"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Kindle",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "киндл"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Cubic",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "кьюбик"
         ]
       }
     }

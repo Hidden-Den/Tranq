@@ -105,7 +105,8 @@
         ],
         "ru" : [
           "клауд код",
-          "клод код"
+          "клод код",
+          "клодкод"
         ]
       }
     },
@@ -120,7 +121,8 @@
         ],
         "ru" : [
           "антропик",
-          "энтропик"
+          "энтропик",
+          "интропик"
         ]
       }
     },
@@ -137,7 +139,8 @@
           "джемини",
           "гемини",
           "джиминай",
-          "джименай"
+          "джименай",
+          "джимини"
         ]
       }
     },
@@ -152,7 +155,8 @@
         ],
         "ru" : [
           "дипмайнд",
-          "дип майнд"
+          "дип майнд",
+          "дипмайн"
         ]
       }
     },
@@ -210,7 +214,8 @@
         ],
         "ru" : [
           "квен",
-          "куэн"
+          "куэн",
+          "куин"
         ]
       }
     },
@@ -564,7 +569,8 @@
           "n l p"
         ],
         "ru" : [
-          "эн эл пи"
+          "эн эл пи",
+          "нлп"
         ]
       }
     },
@@ -722,7 +728,8 @@
         ],
         "ru" : [
           "элевен лабс",
-          "илевен лабс"
+          "илевен лабс",
+          "левин лабс"
         ]
       }
     },
@@ -821,7 +828,8 @@
           "t t s"
         ],
         "ru" : [
-          "ти ти эс"
+          "ти ти эс",
+          "ттс"
         ]
       }
     },
@@ -891,7 +899,8 @@
       "spelling" : "Pinecone",
       "variants" : {
         "en" : [
-
+          "pinecon",
+          "pine con"
         ],
         "ru" : [
           "пайнкон",
@@ -1009,6 +1018,587 @@
         ],
         "ru" : [
           "антигравити"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Langflow",
+      "variants" : {
+        "en" : [
+          "lang flow",
+          "linkflow"
+        ],
+        "ru" : [
+          "ленглоу",
+          "ленгфлоу",
+          "лэнгфлоу",
+          "лэнг флоу"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Claude Opus",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Claude Sonnet",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Claude Haiku",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "GPT-4o",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "LM Studio",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "llama.cpp",
+      "variants" : {
+        "en" : [
+          "lama cp"
+        ],
+        "ru" : [
+          "лама цпп"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "GGUF",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "гуф"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "ComfyUI",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "комфи юай"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Flux",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "флакс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Kling",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "клинг"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Veo",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "NotebookLM",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Character.AI",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Poe",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Groq",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "LangGraph",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "ленграф",
+          "ланграф"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "CrewAI",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "AutoGen",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Dify",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "дифай"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Flowise",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "флоувайз"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "BERT",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Nemotron",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "немотрон"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "GigaAM",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "гигаам",
+          "гигаем"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Parakeet",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "паракит",
+          "паракет"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Codestral",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "кодестрал"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Devin",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Aider",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "айдер"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Cline",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "клайн"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Roo Code",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Kiro",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "HeyGen",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "хейген"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Synthesia",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "синтезия"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Descript",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "дескрипт"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Otter.ai",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Fireflies",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "файрфлайс"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Granola",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "гранола"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Wispr Flow",
+      "variants" : {
+        "en" : [
+          "whisper flow"
+        ],
+        "ru" : [
+          "виспер флоу"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "Superwhisper",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "супервиспер"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+
+      ],
+      "spelling" : "MacWhisper",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "маквиспер"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
+        "en"
+      ],
+      "spelling" : "Nano Banana",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+
         ]
       }
     }

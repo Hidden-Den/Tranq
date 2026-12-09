@@ -16,6 +16,7 @@ import Foundation
 ///   TRANQ_PIECE_EVAL_TIMEOUT    срок локальной модели на кусок, по умолчанию боевые 6 с
 ///   TRANQ_PIECE_EVAL_MAX_TOKENS лимит ответа локальной модели вместо боевого: проверка обрыва
 ///   TRANQ_PIECE_EVAL_TONE       business или casual: уровень с тоном правила вместо чистой мысли
+///   TRANQ_PIECE_EVAL_DICTIONARY=1 замены словаря до модели и после, как в приложении
 ///   TRANQ_PIECE_EVAL_PROMPT необязательно: файл с системным промптом вместо боевого
 ///   TRANQ_PIECE_EVAL_REPLAY необязательно: прежний отчёт; модель не зовётся, его ответы
 ///                           заново проходят валидатор. Так правка валидатора сравнивается
@@ -92,10 +93,16 @@ struct PieceEvalTests {
             parallel = 4
         }
 
+        // Словарь в приложении меняет варианты на написания до модели и ещё раз после неё
+        let useDictionary = env["TRANQ_PIECE_EVAL_DICTIONARY"] == "1"
+        let dictionary = { (text: String) -> String in
+            useDictionary ? (store.index?.apply(to: text, language: .ru).text ?? text) : text
+        }
+
         // Куски всех диктовок; короткие фразы до трёх слов модель в приложении не видит
         var jobs: [(caseIndex: Int, pieceIndex: Int, piece: String)] = []
         for (caseIndex, raw) in spoken.enumerated() {
-            let stageOne = ThoughtSynthesizer.stageOne(raw)
+            let stageOne = ThoughtSynthesizer.stageOne(dictionary(raw))
             guard stageOne.split(whereSeparator: \.isWhitespace).count > 3 else { continue }
             for (pieceIndex, piece) in TranscriptChunker.chunks(stageOne).enumerated() {
                 jobs.append((caseIndex, pieceIndex, piece))
@@ -123,7 +130,8 @@ struct PieceEvalTests {
                                                            customTerms: customTerms, termSuspects: suspects) {
                         case .valid(let text):
                             return Row(caseIndex: job.caseIndex, pieceIndex: job.pieceIndex, input: job.piece,
-                                       output: text, verdict: "valid", reason: nil, seconds: seconds)
+                                       output: dictionary(ThoughtSynthesizer.restoringParagraphs(text, input: job.piece)),
+                                       verdict: "valid", reason: nil, seconds: seconds)
                         case .rejected(let reason):
                             return Row(caseIndex: job.caseIndex, pieceIndex: job.pieceIndex, input: job.piece,
                                        output: cleaned, verdict: "rejected", reason: reason, seconds: seconds)

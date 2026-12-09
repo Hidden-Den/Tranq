@@ -11,7 +11,7 @@ public final class ThoughtSynthesizer {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let prefiltered = DisfluencyPrefilter.filter(trimmed)
         let formatted = TextFormatter.formatIntoParagraphs(prefiltered)
-        return NumberNormalizer.normalize(formatted)
+        return NumberNormalizer.normalize(formatted, keepLoneOne: true)
     }
 
     /// Очистка речи до заданного уровня. Любая проблема с моделью даёт текст первого этапа
@@ -115,6 +115,15 @@ public final class ThoughtSynthesizer {
         return CleanupResult(text: results.map(\.text).joined(separator: "\n\n"), fallback: nil)
     }
 
+    /// Абзацы ответа модели. Модель склеивает абзацы куска в один: замер 09.12.2026 на 302 кусках
+    /// диктовок, из 45 разрывов осталось 5. Просьба в промпте их сохраняла, но модель хуже
+    /// убирала паразитов, поэтому абзацы ставятся заново тем же правилом, что на этапе 1.
+    /// Ответ со своими переводами строк, например список или тон правила, не трогается.
+    static func restoringParagraphs(_ output: String, input: String) -> String {
+        guard input.contains("\n\n"), !output.contains("\n") else { return output }
+        return TextFormatter.formatIntoParagraphs(output)
+    }
+
     /// Очистка одного куска речи одним запросом. Любая проблема даёт сам кусок и причину:
     /// отказ по куску стоит одного абзаца, а не всей диктовки.
     private func cleanPiece(
@@ -174,8 +183,9 @@ public final class ThoughtSynthesizer {
         let customTerms = DictionaryStore.shared.index?.approvedSpellings ?? []
         switch GroundingValidator.validate(input: stageOne, output: cleaned, level: level, customTerms: customTerms, termSuspects: suspects) {
         case .valid(let validated):
-            AppLogger.shared.info("Pipeline", "Этап 2 завершён: модель очистила речь", details: "Итог: \(AppLogger.shared.transcript(validated, id: noteId))")
-            return CleanupResult(text: validated, fallback: nil)
+            let text = Self.restoringParagraphs(validated, input: stageOne)
+            AppLogger.shared.info("Pipeline", "Этап 2 завершён: модель очистила речь", details: "Итог: \(AppLogger.shared.transcript(text, id: noteId))")
+            return CleanupResult(text: text, fallback: nil)
         case .rejected(let reason):
             // Причина может назвать слово или число из диктовки, при замке она скрыта
             let shown = AppLogger.shared.redactTranscripts ? "причина скрыта" : reason

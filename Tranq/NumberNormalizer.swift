@@ -88,8 +88,19 @@ public struct NumberNormalizer {
         "июля", "августа", "сентября", "октября", "ноября", "декабря"
     ]
 
-    /// Преобразование словесных числительных в цифры
-    public static func normalize(_ text: String) -> String {
+    /// Значение порядкового числительного: «первая» даёт 1, иначе `nil`.
+    public static func ordinalValue(_ word: String) -> Int? {
+        ordinals[word.lowercased()]
+    }
+
+    /// Формы слова «один». Одно такое слово чаще значит «некий» или «тот же»: «одно и то же»,
+    /// «один из», «ещё одна история». GigaAM v4 сам пишет счёт цифрами, а слова оставляет словами.
+    private static let oneForms: Set<String> = ["один", "одна", "одно", "одного", "одному", "одним", "одном"]
+
+    /// Преобразование словесных числительных в цифры.
+    /// - Parameter keepLoneOne: одиночное «один» в любой форме остаётся словом. Так делает этап 1;
+    ///   валидатор сравнивает числа без этого исключения, чтобы «одно» и «1» совпадали.
+    public static func normalize(_ text: String, keepLoneOne: Bool = false) -> String {
         guard !text.isEmpty else { return text }
 
         // Токенизация с сохранением пунктуации
@@ -157,7 +168,8 @@ public struct NumberNormalizer {
                 // «Полтора миллиона» — не «полтора 1000000»
                 let previous = i > 0 ? tokens[i - 1].word.lowercased() : ""
                 let loneScaleAfterFraction = words.allSatisfy { scales[$0] != nil } && fractionWords.contains(previous)
-                if hasOrdinal || loneScaleAfterFraction {
+                let loneOne = keepLoneOne && words.count == 1 && oneForms.contains(words[0])
+                if hasOrdinal || loneScaleAfterFraction || loneOne {
                     for k in i..<j { emit(tokens[k].raw, from: k) }
                     i = j
                     continue

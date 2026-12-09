@@ -3,7 +3,7 @@ import CTranscribe
 
 /// Распознавание через библиотеку transcribe.cpp прямо в процессе приложения.
 ///
-/// По экземпляру на модель: GigaAM v3 из бандла и русский Whisper turbo.
+/// По экземпляру на модель: GigaAM v4 из бандла и русский Whisper turbo.
 /// Модель загружается один раз и остаётся в памяти; после `idleUnloadSeconds`
 /// простоя выгружается. Это убирает повторную загрузку модели и запуск
 /// отдельного процесса на каждую диктовку: Whisper через whisper-cli после паузы
@@ -115,6 +115,10 @@ final class TranscribeEngine: SpeechRecognizer {
             }
             let text = transcribe_full_text(session).map { String(cString: $0) }?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if Self.isNoiseOnly(text) {
+                AppLogger.shared.info(logSource, "Отброшен ответ из одного междометия, GigaAM выдаёт его на тишине")
+                return .empty
+            }
             return RecognitionResult(text: text, words: WordTimings.finalize(Self.readWords(session)))
         }
     }
@@ -282,6 +286,16 @@ final class TranscribeEngine: SpeechRecognizer {
             .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
             .joined(separator: " ")
         return hallucinatedPhrases.contains(normalized)
+    }
+
+    /// Ответы GigaAM v4 на запись без речи: вдох или щелчок клавиши он слышит как «Oh».
+    /// Замер 09.12.2026 на 317 диктовках: 2 таких ответа, у v3 там пусто. Отбрасывается
+    /// только ответ целиком из такого слова.
+    private static let noiseOnlyWords: Set<String> = ["oh", "uh", "ah"]
+
+    static func isNoiseOnly(_ text: String) -> Bool {
+        let words = text.lowercased().split(whereSeparator: { !$0.isLetter })
+        return words.count == 1 && noiseOnlyWords.contains(String(words[0]))
     }
 
     /// Слова фразы Whisper: время фразы делится между её словами пропорционально длине.

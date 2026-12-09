@@ -21,11 +21,11 @@
 
 Tranq turns natural speech into text you can send as is. Filler words, slips, self-corrections and repeated thoughts are removed, while your own words, numbers and facts stay intact.
 
-Speech is recognized on-device by Sber's **GigaAM v3**; audio never leaves your Mac. Cleanup runs on the language model of your choice: a local model without network access, an external API, or a corporate gateway.
+Speech is recognized on-device by Sber's **GigaAM v4**; audio never leaves your Mac. Cleanup runs on the language model of your choice: a local model without network access, an external API, or a corporate gateway.
 
 ## Features
 
-- **Offline recognition** with GigaAM v3. Whisper Large-v3 Turbo for Russian writes English terms in Latin script more often. Whisper Large-v3 Turbo and Medium are available for English.
+- **Offline recognition** with GigaAM v4. Whisper Large-v3 Turbo for Russian writes English terms in Latin script more often. Whisper Large-v3 Turbo and Medium are available for English.
 - **Speech cleanup** that keeps the speaker's words. If the model drops a number or invents a word, a validator inserts the text without its edits.
 - **Long dictations** are cleaned in chunks and inserted as paragraphs.
 - **Three processing options:** a local model picked for your Mac's memory; OpenRouter, OpenAI, Anthropic, DeepSeek or Ollama; any OpenAI-compatible corporate gateway.
