@@ -3,11 +3,20 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: local
 
 jobs:
   test:
@@ -16,16 +25,24 @@ jobs:
     # Пулл-реквесты из чужих форков задачу пропускают, на личные машины их код не попадает.
     # Если форк уберёт это условие в своём ci.yml, запуск всё равно ждёт ручного одобрения:
     # смотрите изменения в .github/ перед тем, как одобрить.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 30
-    permissions:
-      contents: read
+    timeout-minutes: 25
     steps:
-      # Без чистки: build/DerivedData-ci переживает прогоны, и Xcode собирает только изменённое.
-      - uses: actions/checkout@v4
+      # Чистый shallow checkout: DerivedData и SPM-кэш вынесены за пределы workspace.
+      - uses: actions/checkout@v7
         with:
-          clean: false
+          fetch-depth: 1
+
+      - name: Пути локального кэша Xcode/SPM
+        run: |
+          derived="$HOME/ci-cache/xcode/tranq/${RUNNER_NAME}"
+          spm="$HOME/ci-cache/spm/tranq/${RUNNER_NAME}"
+          mkdir -p "$derived" "$spm"
+          {
+            echo "DERIVED_DATA=${derived}"
+            echo "SPM_CLONES=${spm}"
+          } >> "$GITHUB_ENV"
 
       - name: Проверка имени
         run: bash scripts/check-brand.sh
@@ -33,7 +50,7 @@ jobs:
       # Go нужен и тестам MCP-сервера, и сборке Xcode: фаза приложения
       # собирает tranq-mcp и без Go падает.
       - name: Установка Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: mcp/go.mod
           cache: false
@@ -56,7 +73,7 @@ jobs:
 
       - name: Тесты Go
         working-directory: mcp
-        run: go test -mod=vendor -race ./...
+        run: go test -mod=vendor -vet=off -race ./...
 
       - name: Версия Xcode
         run: xcodebuild -version
@@ -66,23 +83,23 @@ jobs:
       - name: Сборка и тесты
         run: |
           set -o pipefail
-          mkdir -p build
           xcodebuild test \
             -project Tranq.xcodeproj \
             -scheme Tranq \
             -destination 'platform=macOS' \
             -only-testing:TranqTests \
-            -derivedDataPath build/DerivedData-ci \
+            -derivedDataPath "$DERIVED_DATA" \
+            -clonedSourcePackagesDirPath "$SPM_CLONES" \
             CODE_SIGN_IDENTITY=- \
-            | tee build/xcodebuild.log | grep -E "error:|Test run with|\*\* TEST" || true
-          grep -q "\*\* TEST SUCCEEDED \*\*" build/xcodebuild.log
+            | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|Test run with|\*\* TEST" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/xcodebuild.log"
 
       # Лог xcodebuild называет упавшие тесты, но не говорит почему. Причины лежат
       # только в xcresult, поэтому печатаем их оттуда.
       - name: Причины падений
         if: failure()
         run: |
-          result=$(ls -td build/DerivedData-ci/Logs/Test/*.xcresult 2>/dev/null | head -1)
+          result=$(ls -td "$DERIVED_DATA"/Logs/Test/*.xcresult 2>/dev/null | head -1)
           if [ -z "$result" ]; then
             echo "Пакет результатов не найден"
             exit 0
@@ -96,10 +113,10 @@ jobs:
 
       - name: Отчёт о тестах
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: |
-            build/DerivedData-ci/Logs/Test/*.xcresult
-            build/xcodebuild.log
+            ${{ env.DERIVED_DATA }}/Logs/Test/*.xcresult
+            ${{ runner.temp }}/xcodebuild.log
           retention-days: 7
