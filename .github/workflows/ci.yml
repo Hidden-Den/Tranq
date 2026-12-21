@@ -110,13 +110,3 @@ jobs:
               print(failure.get("testIdentifierString", "?"))
               print("    " + failure.get("failureText", "").replace("\n", "\n    "))
           '
-
-      - name: Отчёт о тестах
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results
-          path: |
-            ${{ env.DERIVED_DATA }}/Logs/Test/*.xcresult
-            ${{ runner.temp }}/xcodebuild.log
-          retention-days: 7
