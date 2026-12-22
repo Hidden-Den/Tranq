@@ -290,12 +290,16 @@ final class TranscribeEngine: SpeechRecognizer {
 
     /// Ответы GigaAM v4 на запись без речи: вдох или щелчок клавиши он слышит как «Oh».
     /// Замер 09.12.2026 на 317 диктовках: 2 таких ответа, у v3 там пусто. Отбрасывается
-    /// только ответ целиком из такого слова.
-    private static let noiseOnlyWords: Set<String> = ["oh", "uh", "ah"]
+    /// только ответ целиком из такого слова. Диктовки 11.12.2026 добавили «Ohh» и «Mm-hmm».
+    private static let noiseOnlyWords: Set<String> = ["oh", "uh", "ah", "hm", "mhm", "uhuh"]
 
     static func isNoiseOnly(_ text: String) -> Bool {
-        let words = text.lowercased().split(whereSeparator: { !$0.isLetter })
-        return words.count == 1 && noiseOnlyWords.contains(String(words[0]))
+        let words = text.split(whereSeparator: \.isWhitespace)
+        guard words.count == 1 else { return false }
+        // «Mm-hmm» и «Ohh» сводятся к «mhm» и «oh»: дефис убирается, повторы букв схлопываются
+        var squeezed = ""
+        for letter in words[0].lowercased() where letter.isLetter && letter != squeezed.last { squeezed.append(letter) }
+        return noiseOnlyWords.contains(squeezed)
     }
 
     /// Слова фразы Whisper: время фразы делится между её словами пропорционально длине.

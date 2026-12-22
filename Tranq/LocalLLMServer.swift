@@ -64,6 +64,40 @@ final class LocalLLMServer {
         queue.sync { state == .ready && self.modelPath == modelPath && process?.isRunning == true }
     }
 
+    enum Readiness: Equatable {
+        case ready
+        case starting
+        /// Сервер не запускается или завершился: ждать нечего.
+        case down
+    }
+
+    /// Запускает сервер, если нужно, и ждёт готовности не дольше `timeout`.
+    func waitUntilReady(for modelPath: String, timeout: TimeInterval) async -> Bool {
+        prewarm(modelPath: modelPath)
+        return await Self.waitUntilReady(timeout: timeout) { [self] in
+            queue.sync {
+                guard self.modelPath == modelPath, process?.isRunning == true else { return .down }
+                return state == .ready ? .ready : .starting
+            }
+        }
+    }
+
+    /// Опрос состояния до готовности, отказа или срока. Отдельно от процесса, чтобы проверять тестами.
+    static func waitUntilReady(
+        timeout: TimeInterval, pollInterval: TimeInterval = 0.05, status: () -> Readiness
+    ) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            switch status() {
+            case .ready: return true
+            case .down: return false
+            case .starting: break
+            }
+            guard Date() < deadline, !Task.isCancelled else { return false }
+            try? await Task.sleep(nanoseconds: UInt64(pollInterval * 1_000_000_000))
+        }
+    }
+
     /// Лимит ответа в токенах. Речь до 1200 знаков идёт одним запросом, и при прежних 256
     /// gemma 4 E4B оборвала ответ в 1026 знаков на полуслове. Запас вчетверо: долгий ответ
     /// всё равно ограничен сроком на кусок. Стенд замера ставит его ниже, чтобы проверить обрыв.

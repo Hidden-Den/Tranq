@@ -132,12 +132,12 @@ enum TranscribeEngineTests {
         }
 
         /// GigaAM v4 на записи без речи отвечает одним «Oh.»: такой ответ пустой.
-        @Test(arguments: ["Oh.", "oh", " Uh. "])
+        @Test(arguments: ["Oh.", "oh", " Uh. ", "Ohh.", "Mm-hmm.", "Hmm."])
         func lonelyInterjectionIsNoise(_ text: String) {
             #expect(TranscribeEngine.isNoiseOnly(text))
         }
 
-        @Test(arguments: ["Oh, привет.", "Ох.", "Ok.", "Нет.", ""])
+        @Test(arguments: ["Oh, привет.", "Ох.", "Ok.", "Okay.", "Нет.", "Мм.", ""])
         func otherAnswersAreKept(_ text: String) {
             #expect(!TranscribeEngine.isNoiseOnly(text))
         }

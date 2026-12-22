@@ -124,6 +124,23 @@ public final class ThoughtSynthesizer {
         return TextFormatter.formatIntoParagraphs(output)
     }
 
+    /// Возвращает ответ «Да,» или «Нет,» в начало речи. Промпт велит убирать пустое «да», и Gemma
+    /// снимает его и там, где это ответ собеседнику: в диктовках декабря 2026 «Да, могли» стало «Могли».
+    /// Правка только для случая, когда остальное начало на месте: ответ модели начинается
+    /// с того же слова, что шло в речи после «Да,».
+    static func restoringAnswer(_ output: String, input: String) -> String {
+        for answer in ["Да", "Нет"] where input.hasPrefix(answer + ", ") {
+            let rest = input.dropFirst(answer.count + 2)
+            let next = rest.prefix { $0.isLetter || $0.isNumber }
+            let first = output.prefix { $0.isLetter || $0.isNumber }
+            guard !next.isEmpty, next.lowercased() == first.lowercased(),
+                  next.lowercased() != answer.lowercased() else { return output }
+            // Регистр слова берётся из речи: «да, Waves», но «да, давайте»
+            return answer + ", " + next + output.dropFirst(first.count)
+        }
+        return output
+    }
+
     /// Очистка одного куска речи одним запросом. Любая проблема даёт сам кусок и причину:
     /// отказ по куску стоит одного абзаца, а не всей диктовки.
     private func cleanPiece(
@@ -183,7 +200,7 @@ public final class ThoughtSynthesizer {
         let customTerms = DictionaryStore.shared.index?.approvedSpellings ?? []
         switch GroundingValidator.validate(input: stageOne, output: cleaned, level: level, customTerms: customTerms, termSuspects: suspects) {
         case .valid(let validated):
-            let text = Self.restoringParagraphs(validated, input: stageOne)
+            let text = Self.restoringAnswer(Self.restoringParagraphs(validated, input: stageOne), input: stageOne)
             AppLogger.shared.info("Pipeline", "Этап 2 завершён: модель очистила речь", details: "Итог: \(AppLogger.shared.transcript(text, id: noteId))")
             return CleanupResult(text: text, fallback: nil)
         case .rejected(let reason):

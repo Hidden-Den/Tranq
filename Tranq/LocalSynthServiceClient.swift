@@ -3,10 +3,14 @@ import Foundation
 /// Локальная очистка речи на моделях GGUF из каталога.
 ///
 /// Основной путь — постоянный `LocalLLMServer`: модель уже в памяти, ответ за доли
-/// секунды. Если сервер ещё загружается или недоступен, диктовка идёт без очистки, а сервер
-/// догружается для следующих. `llama-cli` остаётся запасным путём только для моделей без `requiresServer`.
+/// секунды. Если сервер ещё загружается, диктовка ждёт его до `coldStartWait`; не дождалась
+/// или сервер недоступен — идёт без очистки, а сервер догружается для следующих. `llama-cli` остаётся запасным путём только для моделей без `requiresServer`.
 public final class LocalSynthServiceClient: ObservableObject {
     public static let shared = LocalSynthServiceClient()
+
+    /// Сколько диктовка ждёт холодную модель. Замер журнала 23.12.2026, 126 запусков: 117 уложились
+    /// в 3 с, обычный занимает 1,6 с. Без ожидания короткая фраза после простоя вставлялась сырой.
+    static let coldStartWait: TimeInterval = 3
 
     /// Подмена исполнителя в тестах.
     public var mockService: TranqSynthProtocol?
@@ -54,7 +58,15 @@ public final class LocalSynthServiceClient: ObservableObject {
         let modelName = URL(fileURLWithPath: modelPath).lastPathComponent
 
         if LocalLLMServer.isAvailable {
-            if LocalLLMServer.shared.isReady(for: modelPath) {
+            var ready = LocalLLMServer.shared.isReady(for: modelPath)
+            if !ready {
+                let started = Date()
+                ready = await LocalLLMServer.shared.waitUntilReady(for: modelPath, timeout: min(Self.coldStartWait, timeout))
+                AppLogger.shared.info("LocalSynthClient", ready ? "Дождались llama-server" : "llama-server ещё загружается",
+                                      details: String(format: "ожидание %.2f с", Date().timeIntervalSince(started)))
+            }
+            // Не дождались: сервер догрузится в фоне, а эту диктовку обслужит llama-cli, если модель это позволяет
+            if ready {
                 AppLogger.shared.info("LocalSynthClient", "Инференс через llama-server", details: "Модель: \(modelName)")
                 switch await LocalLLMServer.shared.complete(system: stylePrompt, user: prompt, modelPath: modelPath, timeout: timeout) {
                 case .text(let raw):
@@ -65,10 +77,6 @@ public final class LocalSynthServiceClient: ObservableObject {
                 case .failed:
                     break
                 }
-            } else {
-                // Сервер догружается в фоне; эту диктовку обслужит llama-cli, если модель это позволяет
-                LocalLLMServer.shared.prewarm(modelPath: modelPath)
-                AppLogger.shared.info("LocalSynthClient", "llama-server ещё загружается")
             }
         }
 

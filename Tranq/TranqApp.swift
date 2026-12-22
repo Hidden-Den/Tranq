@@ -90,6 +90,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Значок в строке меню. Есть всё время работы приложения, поэтому отсюда берётся действие,
+/// которое создаёт главное окно, когда его нет.
+private struct MenuBarLabel: View {
+    static let mainWindowID = "main"
+
+    let isRecording: Bool
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Group {
+            if isRecording {
+                Image(systemName: "record.circle.fill")
+            } else {
+                Image(nsImage: BrandAssets.menuBarMark())
+            }
+        }
+        .onAppear {
+            MainWindowController.shared.openWindow = { openWindow(id: Self.mainWindowID) }
+        }
+    }
+}
+
 @main
 struct TranqApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
@@ -112,7 +134,7 @@ struct TranqApp: App {
     }
     
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: MenuBarLabel.mainWindowID) {
             ContentView()
                 .preferredColorScheme(theme.current.colorScheme)
                 .ignoresSafeArea()
@@ -138,8 +160,9 @@ struct TranqApp: App {
 
             CommandGroup(replacing: .appSettings) {
                 Button("Настройки…") {
-                    MainWindowController.shared.showMainWindow()
-                    NotificationCenter.default.post(name: NSNotification.Name("OpenSettingsTab"), object: nil)
+                    MainWindowController.shared.showMainWindow {
+                        NotificationCenter.default.post(name: NSNotification.Name("OpenSettingsTab"), object: nil)
+                    }
                 }
                 .keyboardShortcut(",", modifiers: .command)
             }
@@ -174,8 +197,9 @@ struct TranqApp: App {
             }
             
             Button("Настройки…") {
-                MainWindowController.shared.showMainWindow()
-                NotificationCenter.default.post(name: NSNotification.Name("OpenSettingsTab"), object: nil)
+                MainWindowController.shared.showMainWindow {
+                    NotificationCenter.default.post(name: NSNotification.Name("OpenSettingsTab"), object: nil)
+                }
             }
             
             Divider()
@@ -184,11 +208,7 @@ struct TranqApp: App {
                 NSApplication.shared.terminate(nil)
             }
         } label: {
-            if audioCapture.isRecording {
-                Image(systemName: "record.circle.fill")
-            } else {
-                Image(nsImage: BrandAssets.menuBarMark())
-            }
+            MenuBarLabel(isRecording: audioCapture.isRecording)
         }
     }
 }
