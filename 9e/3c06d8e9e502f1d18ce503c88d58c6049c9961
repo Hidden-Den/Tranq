@@ -1,0 +1,51 @@
+TranqTests/DictionaryCorpus/should_fix_ru.tsv
+  s_f30e70a94958f7::t_2bfa0ea29ed9b2 663-667
+Tranq/Dictionaries/ai.json
+  s_f30e70a94958f7::t_2bfa0ea29ed9b2 136,1559-1566
+Tranq/MainWindowController.swift
+  s_f30e70a94958f7::t_90eeb67e494289 14-20,59-63,66-68,86-93,105
+Tranq/TranqApp.swift
+  s_f30e70a94958f7::t_90eeb67e494289 93-114,137,163-165,200-202,211
+Tranq/LocalSynthServiceClient.swift
+  s_f30e70a94958f7::t_90eeb67e494289 6-7,11-14,61-69
+Tranq/Dictionaries/psychology.json
+  s_f30e70a94958f7::t_2bfa0ea29ed9b2 686-687
+CHANGELOG.md
+  s_f30e70a94958f7::t_37e7dfcf009f2f 5-12
+TranqTests/TranscribeEngineTests.swift
+  s_f30e70a94958f7::t_90eeb67e494289 135,140
+Tranq/TranscriptionPipeline.swift
+  s_f30e70a94958f7::t_90eeb67e494289 46-51,109-111
+  s_f30e70a94958f7::t_fd95d8ffacbbb0 112-113
+TranqTests/DictationReviewTests.swift
+  s_f30e70a94958f7::t_90eeb67e494289 1-74
+TranqTests/Eval/PieceEvalTests.swift
+  s_f30e70a94958f7::t_90eeb67e494289 133-134
+  s_f30e70a94958f7::t_7f2a0acd7332ef 171
+Tranq/Dictionaries/hr.json
+  s_f30e70a94958f7::t_2bfa0ea29ed9b2 584-601
+Tranq/LocalLLMServer.swift
+  s_f30e70a94958f7::t_90eeb67e494289 67-100
+Tranq/ThoughtSynthesizer.swift
+  s_f30e70a94958f7::t_90eeb67e494289 127-143,203
+Tranq.xcodeproj/project.pbxproj
+  s_f30e70a94958f7::t_2bfa0ea29ed9b2 472,502
+Tranq/TranscribeEngine.swift
+  s_f30e70a94958f7::t_90eeb67e494289 293-294,297-302
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9e3c06d8e9e502f1d18ce503c88d58c6049c9961",
+  "prompts": {},
+  "sessions": {
+    "s_f30e70a94958f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a0feee2-fbd1-4615-b5fa-47ab508c0fba",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
