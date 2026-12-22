@@ -11,6 +11,15 @@ final class MainWindowController: NSObject, NSWindowDelegate, ObservableObject {
     private weak var originalDelegate: NSWindowDelegate?
     @Published var isWindowVisible: Bool = true
 
+    /// Создаёт главное окно заново. После запуска при входе в систему окна нет вовсе:
+    /// 22.12.2026 «Развернуть Tranq» четыре раза не сработало, помог только перезапуск.
+    /// Действие отдаёт сцена строки меню, она живёт всегда.
+    var openWindow: (() -> Void)?
+    /// Что сделать, когда создаваемое окно появится: экран ещё не подписан на уведомления.
+    private var onWindowReady: (() -> Void)?
+    /// Окно уже создаётся: повторный вызов не открывает второе.
+    private var isCreatingWindow = false
+
     /// Окно видно человеку сейчас. В отличие от `isWindowVisible`, который гаснет только при закрытии,
     /// учитывает свёрнутое окно и приложение, скрытое через ⌘H. Читается в момент запроса.
     var isMainWindowOnScreen: Bool {
@@ -49,10 +58,19 @@ final class MainWindowController: NSObject, NSWindowDelegate, ObservableObject {
                 window.delegate = self
             }
         }
+
+        if isCreatingWindow {
+            isCreatingWindow = false
+            let action = onWindowReady
+            onWindowReady = nil
+            // Новое окно выводится наверх тем же путём, что и готовое
+            showMainWindow(then: action)
+        }
     }
     
-    /// Разворачивает главное окно на передний план и делает его активным.
-    func showMainWindow() {
+    /// Разворачивает главное окно на передний план и делает его активным. Если окна нет, создаёт его.
+    /// `then` выполняется, когда окно на месте.
+    func showMainWindow(then action: (() -> Void)? = nil) {
         DispatchQueue.main.async {
             NSApp.activate(ignoringOtherApps: true)
             
@@ -70,7 +88,18 @@ final class MainWindowController: NSObject, NSWindowDelegate, ObservableObject {
             }()
             
             guard let window = targetWindow else {
-                AppLogger.shared.error("Window", "Главное окно приложения не найдено")
+                guard let openWindow = self.openWindow else {
+                    AppLogger.shared.error("Window", "Главное окно приложения не найдено")
+                    return
+                }
+                // Повторный вызов без действия не стирает отложенный переход в настройки
+                if let action { self.onWindowReady = action }
+                guard !self.isCreatingWindow else { return }
+                self.isCreatingWindow = true
+                AppLogger.shared.info("Window", "Главного окна нет, создаётся новое")
+                openWindow()
+                // Окно не появилось: следующий вызов попробует снова
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.isCreatingWindow = false }
                 return
             }
             
@@ -82,6 +111,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, ObservableObject {
             window.makeKeyAndOrderFront(nil)
             window.orderFrontRegardless()
             self.isWindowVisible = true
+            action?()
         }
     }
     

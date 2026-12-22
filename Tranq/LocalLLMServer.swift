@@ -29,6 +29,11 @@ final class LocalLLMServer {
     private var apiKey = ""
     private var modelPath: String?
     private var state: State = .stopped
+    /// Когда запущен текущий процесс.
+    private var startedAt = Date.distantPast
+    /// Дольше этого запуск не ждут: упавший сервер прячет обёртка sh, она остаётся живой.
+    /// Самый долгий запуск в журнале занял 6,7 с.
+    static let hopelessStartSeconds: TimeInterval = 10
     private var idleStop: DispatchWorkItem?
     private var terminationObserver: NSObjectProtocol?
 
@@ -62,6 +67,41 @@ final class LocalLLMServer {
     /// Готов ли сервер ответить прямо сейчас для этой модели.
     func isReady(for modelPath: String) -> Bool {
         queue.sync { state == .ready && self.modelPath == modelPath && process?.isRunning == true }
+    }
+
+    enum Readiness: Equatable {
+        case ready
+        case starting
+        /// Сервер не запускается или завершился: ждать нечего.
+        case down
+    }
+
+    /// Запускает сервер, если нужно, и ждёт готовности не дольше `timeout`.
+    func waitUntilReady(for modelPath: String, timeout: TimeInterval) async -> Bool {
+        prewarm(modelPath: modelPath)
+        return await Self.waitUntilReady(timeout: timeout) { [self] in
+            queue.sync {
+                guard self.modelPath == modelPath, process?.isRunning == true else { return .down }
+                if state == .ready { return .ready }
+                return Date().timeIntervalSince(startedAt) > Self.hopelessStartSeconds ? .down : .starting
+            }
+        }
+    }
+
+    /// Опрос состояния до готовности, отказа или срока. Отдельно от процесса, чтобы проверять тестами.
+    static func waitUntilReady(
+        timeout: TimeInterval, pollInterval: TimeInterval = 0.05, status: () -> Readiness
+    ) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            switch status() {
+            case .ready: return true
+            case .down: return false
+            case .starting: break
+            }
+            guard Date() < deadline, !Task.isCancelled else { return false }
+            try? await Task.sleep(nanoseconds: UInt64(pollInterval * 1_000_000_000))
+        }
     }
 
     /// Лимит ответа в токенах. Речь до 1200 знаков идёт одним запросом, и при прежних 256
@@ -208,6 +248,7 @@ final class LocalLLMServer {
         apiKey = key
         self.modelPath = modelPath
         state = .starting
+        startedAt = Date()
         AppLogger.shared.info("LocalLLM", "Запуск llama-server", details: URL(fileURLWithPath: modelPath).lastPathComponent)
         waitForHealthLocked(process: proc, started: Date())
     }

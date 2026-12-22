@@ -130,7 +130,8 @@ struct PieceEvalTests {
                                                            customTerms: customTerms, termSuspects: suspects) {
                         case .valid(let text):
                             return Row(caseIndex: job.caseIndex, pieceIndex: job.pieceIndex, input: job.piece,
-                                       output: dictionary(ThoughtSynthesizer.restoringParagraphs(text, input: job.piece)),
+                                       output: dictionary(ThoughtSynthesizer.restoringAnswer(
+                                           ThoughtSynthesizer.restoringParagraphs(text, input: job.piece), input: job.piece)),
                                        verdict: "valid", reason: nil, seconds: seconds)
                         case .rejected(let reason):
                             return Row(caseIndex: job.caseIndex, pieceIndex: job.pieceIndex, input: job.piece,
@@ -167,7 +168,7 @@ struct PieceEvalTests {
                                                customTerms: customTerms, termSuspects: suspects) {
             case .valid(let text):
                 return Row(caseIndex: row.caseIndex, pieceIndex: row.pieceIndex, input: row.input,
-                           output: text, verdict: "valid", reason: nil)
+                           output: ThoughtSynthesizer.restoringAnswer(text, input: row.input), verdict: "valid", reason: nil)
             case .rejected(let reason):
                 return Row(caseIndex: row.caseIndex, pieceIndex: row.pieceIndex, input: row.input,
                            output: output, verdict: "rejected", reason: reason)

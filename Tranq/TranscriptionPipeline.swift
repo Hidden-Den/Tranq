@@ -43,6 +43,12 @@ final class TranscriptionPipeline {
 
     /// Насколько назад от границы фрагмента искать паузу, в секундах.
     private let silenceSearchWindow: Double = 4.0
+    /// Записи короче — случайное касание клавиши, слово в них не помещается. GigaAM v4 на таких
+    /// выдумывает ответ: 22.12.2026 запись в 0,1 с дала «Okay.», 11.12.2026 0,2 с — «Ohh.».
+    static let minimumSpeechSeconds: Double = 0.3
+
+    static func isTooShortForSpeech(_ seconds: Double) -> Bool { seconds < minimumSpeechSeconds }
+
     private let queue = DispatchQueue(label: "tranq.pipeline", qos: .userInitiated)
 
     private init() {}
@@ -98,6 +104,11 @@ final class TranscriptionPipeline {
             audioSeconds = duration
         } else {
             audioSeconds = reader.durationSeconds
+        }
+
+        guard !Self.isTooShortForSpeech(reader.durationSeconds) else {
+            if ownsAudioFile { TempFiles.remove(audioURL) }
+            return .failure(.nothingRecognized(audioSeconds: audioSeconds))
         }
 
         AppLogger.shared.info("Pipeline", "Этап 1: Распознавание через \(recognizer.displayName)", details: String(format: "аудио %.1f с", reader.durationSeconds))
