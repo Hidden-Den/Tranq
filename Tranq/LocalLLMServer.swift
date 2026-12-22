@@ -29,6 +29,11 @@ final class LocalLLMServer {
     private var apiKey = ""
     private var modelPath: String?
     private var state: State = .stopped
+    /// Когда запущен текущий процесс.
+    private var startedAt = Date.distantPast
+    /// Дольше этого запуск не ждут: упавший сервер прячет обёртка sh, она остаётся живой.
+    /// Самый долгий запуск в журнале занял 6,7 с.
+    static let hopelessStartSeconds: TimeInterval = 10
     private var idleStop: DispatchWorkItem?
     private var terminationObserver: NSObjectProtocol?
 
@@ -77,7 +82,8 @@ final class LocalLLMServer {
         return await Self.waitUntilReady(timeout: timeout) { [self] in
             queue.sync {
                 guard self.modelPath == modelPath, process?.isRunning == true else { return .down }
-                return state == .ready ? .ready : .starting
+                if state == .ready { return .ready }
+                return Date().timeIntervalSince(startedAt) > Self.hopelessStartSeconds ? .down : .starting
             }
         }
     }
@@ -242,6 +248,7 @@ final class LocalLLMServer {
         apiKey = key
         self.modelPath = modelPath
         state = .starting
+        startedAt = Date()
         AppLogger.shared.info("LocalLLM", "Запуск llama-server", details: URL(fileURLWithPath: modelPath).lastPathComponent)
         waitForHealthLocked(process: proc, started: Date())
     }

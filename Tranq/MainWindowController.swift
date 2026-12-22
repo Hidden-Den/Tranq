@@ -17,6 +17,8 @@ final class MainWindowController: NSObject, NSWindowDelegate, ObservableObject {
     var openWindow: (() -> Void)?
     /// Что сделать, когда создаваемое окно появится: экран ещё не подписан на уведомления.
     private var onWindowReady: (() -> Void)?
+    /// Окно уже создаётся: повторный вызов не открывает второе.
+    private var isCreatingWindow = false
 
     /// Окно видно человеку сейчас. В отличие от `isWindowVisible`, который гаснет только при закрытии,
     /// учитывает свёрнутое окно и приложение, скрытое через ⌘H. Читается в момент запроса.
@@ -57,9 +59,12 @@ final class MainWindowController: NSObject, NSWindowDelegate, ObservableObject {
             }
         }
 
-        if let action = onWindowReady {
+        if isCreatingWindow {
+            isCreatingWindow = false
+            let action = onWindowReady
             onWindowReady = nil
-            DispatchQueue.main.async(execute: action)
+            // Новое окно выводится наверх тем же путём, что и готовое
+            showMainWindow(then: action)
         }
     }
     
@@ -87,10 +92,14 @@ final class MainWindowController: NSObject, NSWindowDelegate, ObservableObject {
                     AppLogger.shared.error("Window", "Главное окно приложения не найдено")
                     return
                 }
+                // Повторный вызов без действия не стирает отложенный переход в настройки
+                if let action { self.onWindowReady = action }
+                guard !self.isCreatingWindow else { return }
+                self.isCreatingWindow = true
                 AppLogger.shared.info("Window", "Главного окна нет, создаётся новое")
-                self.onWindowReady = action
                 openWindow()
-                self.isWindowVisible = true
+                // Окно не появилось: следующий вызов попробует снова
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.isCreatingWindow = false }
                 return
             }
             

@@ -137,7 +137,7 @@ enum TranscribeEngineTests {
             #expect(TranscribeEngine.isNoiseOnly(text))
         }
 
-        @Test(arguments: ["Oh, привет.", "Ох.", "Ok.", "Okay.", "Нет.", "Мм.", ""])
+        @Test(arguments: ["Oh, привет.", "Ох.", "Ok.", "Okay.", "Нет.", "Мм.", "H&M", "50Ah", ""])
         func otherAnswersAreKept(_ text: String) {
             #expect(!TranscribeEngine.isNoiseOnly(text))
         }

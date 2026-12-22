@@ -296,9 +296,12 @@ final class TranscribeEngine: SpeechRecognizer {
     static func isNoiseOnly(_ text: String) -> Bool {
         let words = text.split(whereSeparator: \.isWhitespace)
         guard words.count == 1 else { return false }
+        let word = words[0].lowercased().trimmingCharacters(in: .punctuationCharacters)
+        // «H&M» и «50Ah» это речь: в междометии только буквы и дефис
+        guard word.allSatisfy({ $0.isLetter || $0 == "-" }) else { return false }
         // «Mm-hmm» и «Ohh» сводятся к «mhm» и «oh»: дефис убирается, повторы букв схлопываются
         var squeezed = ""
-        for letter in words[0].lowercased() where letter.isLetter && letter != squeezed.last { squeezed.append(letter) }
+        for letter in word where letter.isLetter && letter != squeezed.last { squeezed.append(letter) }
         return noiseOnlyWords.contains(squeezed)
     }
 

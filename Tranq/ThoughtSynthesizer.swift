@@ -134,7 +134,8 @@ public final class ThoughtSynthesizer {
             let next = rest.prefix { $0.isLetter || $0.isNumber }
             let first = output.prefix { $0.isLetter || $0.isNumber }
             guard !next.isEmpty, next.lowercased() == first.lowercased(),
-                  next.lowercased() != answer.lowercased() else { return output }
+                  // «Да, нет, не нужно»: говорящий поправил сам ответ, отменённый не возвращается
+                  !["да", "нет"].contains(next.lowercased()) else { return output }
             // Регистр слова берётся из речи: «да, Waves», но «да, давайте»
             return answer + ", " + next + output.dropFirst(first.count)
         }
