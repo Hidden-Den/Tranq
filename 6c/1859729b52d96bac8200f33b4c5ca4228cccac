@@ -1,0 +1,101 @@
+Tranq/MenuBarMenu.swift
+  s_26b1bba1ef5721::t_7576d45d502107 1-170
+Tranq/AppPreferences.swift
+  s_26b1bba1ef5721::t_d716e5bb9f2419 54-57,60
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 47,53,58-59,61-62,100-104
+  s_26b1bba1ef5721::t_93224e06a9451b 105
+TranqTests/Privacy/HistoryLockLocalizationTests.swift
+  s_26b1bba1ef5721::t_0c29fa395281e2 18-19
+Tranq/MonoStyle.swift
+  s_26b1bba1ef5721::t_01694ca1bdcbeb 59-60,62-65,119-139,156,160,163,166-167,176,180,183,186-187,197,207,210
+  s_26b1bba1ef5721::t_7576d45d502107 195,200-204
+Tranq/VoiceIntelligenceSettings.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 12-13
+Tranq/Settings/EditingSection.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 1-74
+Tranq/TelemetrySection.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 3-4,11,14-17,22
+Tranq/UICustomControls.swift
+  s_26b1bba1ef5721::t_01694ca1bdcbeb 66-67,69,71,84-90,93,96-99,327,362-364
+Tranq/HistoryNoteView.swift
+  s_26b1bba1ef5721::t_7576d45d502107 60-65,76,78-82,84,87-88,91-98,107-108,112-133,141-143,190,193-195,211
+Tranq/Settings/ProcessingSection.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 1-116
+Tranq/Settings/PrivacySection.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 1-173
+Tranq/Settings/GeneralSection.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 1-51
+TranqTests/AppSectionTests.swift
+  s_26b1bba1ef5721::t_0c29fa395281e2 1-136
+TranqTests/DictationOverlayTests.swift
+  s_26b1bba1ef5721::t_27201b7e08e148 358
+  s_26b1bba1ef5721::t_7fa879b1cbdbd4 356
+Tranq/DictionaryPackDetailView.swift
+  s_26b1bba1ef5721::t_1dbee4acbd6ebc 28,82
+  s_26b1bba1ef5721::t_7576d45d502107 36-37,68,75,80-81,105
+Tranq/Localizable.xcstrings
+  s_26b1bba1ef5721::t_1dbee4acbd6ebc 718,724
+  s_26b1bba1ef5721::t_d6f4d5d894016f 1600,1605,1611,1616,1621,1627,1632-1633,1638,1644,1649,1654,1660,1665,1670,1676,1681,1686,1692,1697,1702,1708,1713,1718,1724,1729,1734,1740,1745,1750,1756,1761,3111,3116,3122,3127,3132,3138,3143,3148,3154,3159,3164,3170,3175,3180,3186,4871-4919,4930,4935,4940,4946,4951,4956,4962,4967,4972,4978-6306
+Tranq/HistoryView.swift
+  s_26b1bba1ef5721::t_d716e5bb9f2419 1-242,246-370
+  s_26b1bba1ef5721::t_34d7ae16f9e2d0 243-245
+TranqTests/HistoryBrowserTests.swift
+  s_26b1bba1ef5721::t_0c29fa395281e2 1-66
+Tranq/SettingsView.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 3,5,10-16,18-28
+Tranq/Settings/AppSection.swift
+  s_26b1bba1ef5721::t_01694ca1bdcbeb 1-81
+Tranq/PermissionManager.swift
+  s_26b1bba1ef5721::t_d716e5bb9f2419 45-72
+  s_26b1bba1ef5721::t_84e013e1f3ed50 79,81
+Tranq/Settings/RecordingSection.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 1-96
+Tranq/AIService.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 182-187
+Tranq/DictionaryView.swift
+  s_26b1bba1ef5721::t_7576d45d502107 24-32,49-57,59-60,62-67,69-76,78-80,92,187,189-191,197-198,259-261,325-327
+  s_26b1bba1ef5721::t_34d7ae16f9e2d0 111,152,216
+Tranq/TranqApp.swift
+  s_26b1bba1ef5721::t_7576d45d502107 59-62,175,192
+TranqTests/MCP/MCPLocalizationTests.swift
+  s_26b1bba1ef5721::t_7fa879b1cbdbd4 11-13,15-17
+TranqTests/MenuBarContentTests.swift
+  s_26b1bba1ef5721::t_0c29fa395281e2 1-105
+Tranq/Settings/AgentsSection.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 1-141
+Tranq/ContentView.swift
+  s_26b1bba1ef5721::t_d716e5bb9f2419 17,19-23,28-32,34-35,38,44,53-57,59,80-82,98,100-101,104,131,133-134,159-162,197,199-215,217,259,275,301,305-307,315-316,318,329,334-337,340,346,350,353-360,362-363,366,370-372
+  s_26b1bba1ef5721::t_d524f6adc2d99f 16,24,26-27
+  s_26b1bba1ef5721::t_b1900caa9a78bd 25
+Tranq/Settings/SettingsComponents.swift
+  s_26b1bba1ef5721::t_d716e5bb9f2419 274
+  s_26b1bba1ef5721::t_34d7ae16f9e2d0 157-162,164-166,168
+  s_26b1bba1ef5721::t_01694ca1bdcbeb 1-156,163,167,169-273,275-322
+Tranq/Settings/ToneSection.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 1-9,11-60
+  s_26b1bba1ef5721::t_7576d45d502107 10
+TranqTests/OverlaySnapshotTests.swift
+  s_26b1bba1ef5721::t_d2fdd287952b95 137-138,140-143
+  s_26b1bba1ef5721::t_0c29fa395281e2 103-134,159-191,199-200
+  s_26b1bba1ef5721::t_1dbee4acbd6ebc 135-136,139,144-158
+Tranq/OnboardingView.swift
+  s_26b1bba1ef5721::t_01694ca1bdcbeb 154
+Tranq/Settings/RecognitionSection.swift
+  s_26b1bba1ef5721::t_6b07ce8c8f4c2f 1-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6c1859729b52d96bac8200f33b4c5ca4228cccac",
+  "prompts": {},
+  "sessions": {
+    "s_26b1bba1ef5721": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8201fc5a-c0c1-49a4-ae4d-4ee88aff7db9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
