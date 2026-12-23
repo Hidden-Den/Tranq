@@ -140,6 +140,8 @@ enum RepeatInsertion {
         var schedule: (TimeInterval, @escaping () -> Void) -> Void = { delay, work in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         }
+        /// История успела запереться, пока закрывалось меню или спал Mac.
+        var isHistoryHidden: () -> Bool = { HistoryStore.shared.lockState.hidesHistory }
         var captureFocus: () -> FocusSnapshot? = { InsertionService.shared.captureFocus() }
         var insert: (String, FocusSnapshot?, @escaping (InsertionResult) -> Void) -> Void = { text, target, done in
             InsertionService.shared.paste(text: text, target: target, autoPasteEnabled: true, completion: done)
@@ -156,7 +158,9 @@ enum RepeatInsertion {
         let isOwn = environment.isOwnAppActive()
         if isOwn { environment.hideApp() }
         environment.schedule(isOwn ? hideDelay : menuDelay) {
-            let target = environment.captureFocus()
+            guard !environment.isHistoryHidden() else { return }
+            // Tranq не спрятался или его открыли снова: в своё окно не вставляем, текст останется в буфере
+            let target = environment.captureFocus().flatMap { $0.pid == ProcessInfo.processInfo.processIdentifier ? nil : $0 }
             environment.insert(text, target) { result in
                 if result != .pasted { environment.announce(result, target) }
             }

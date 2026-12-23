@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 /// Поиск и выбор в истории. Живёт в окне, а не в экране: при переходе в другой раздел выбранная запись не теряется.
 @MainActor
@@ -13,10 +14,19 @@ final class HistoryBrowser: ObservableObject {
     private let store: HistoryStore
     private let delay: TimeInterval
     private var debounce: DispatchWorkItem?
+    /// Растёт с каждым поиском: запоздавший ответ прежнего не затирает новый.
+    private var generation = 0
+    private var bag: Set<AnyCancellable> = []
 
     init(store: HistoryStore, delay: TimeInterval = 0.22) {
         self.store = store
         self.delay = delay
+        // Список смотрит на этот объект, а не на хранилище: без пересылки новая запись в нём не появится
+        store.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        store.$items.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            guard let self, !self.query.isEmpty, !self.isSearching else { return }
+            self.search()
+        }.store(in: &bag)
     }
 
     var visibleItems: [TranscriptionItem] {
@@ -39,6 +49,7 @@ final class HistoryBrowser: ObservableObject {
 
     private func scheduleSearch() {
         debounce?.cancel()
+        generation += 1
         guard !query.isEmpty else {
             isSearching = false
             found = []
@@ -51,14 +62,14 @@ final class HistoryBrowser: ObservableObject {
     }
 
     private func search() {
-        let query = query
-        let items = store.items
+        generation += 1
+        let query = query, items = store.items, current = generation
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let ids = Set(items.filter {
                 $0.text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }.map(\.id))
             DispatchQueue.main.async {
-                guard let self, self.query == query else { return }
+                guard let self, self.generation == current else { return }
                 self.found = ids
                 self.isSearching = false
             }

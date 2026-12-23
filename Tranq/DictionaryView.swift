@@ -36,8 +36,6 @@ struct DictionaryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $addingWord) { DictionaryAddWordSheet() }
-        // Второе окно подтверждения висит на разделе «Мои слова»: два `.alert` на одном виде
-        // SwiftUI не показывает оба.
         .alert("Сбросить выученное", isPresented: $confirmingReset) {
             Button("Сбросить", role: .destructive) { store.resetLearned() }
             Button("Отмена", role: .cancel) {}
@@ -78,6 +76,14 @@ struct DictionaryView: View {
         .fixedSize()
         .help(Text("Ещё"))
         .accessibilityLabel(Text("Ещё"))
+        // Меню видно и во время поиска, поэтому подтверждение висит на нём, а не на разделе «Мои слова».
+        // Два `.alert` на одном виде SwiftUI не показывает, второй стоит на всём экране.
+        .alert("Снять слова агента", isPresented: $confirmingAgentRevert) {
+            Button("Снять", role: .destructive) { store.revertAgentChanges() }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text("Удалятся слова, варианты и наборы агента. Ваши останутся.")
+        }
     }
 
     // MARK: Мои слова
@@ -114,12 +120,6 @@ struct DictionaryView: View {
                 }
                 .dictionarySectionBox()
             }
-        }
-        .alert("Снять слова агента", isPresented: $confirmingAgentRevert) {
-            Button("Снять", role: .destructive) { store.revertAgentChanges() }
-            Button("Отмена", role: .cancel) {}
-        } message: {
-            Text("Удалятся слова, варианты и наборы агента. Ваши останутся.")
         }
     }
 

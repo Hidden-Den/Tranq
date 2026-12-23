@@ -66,13 +66,14 @@ struct MenuBarContentTests {
 
 /// Повторная вставка идёт в приложение, активное после закрытия меню или скрытия Tranq.
 struct RepeatInsertionTests {
-    private final class Log { var steps: [String] = []; var delay: TimeInterval = 0; var frontmost = "Telegram"; var work: (() -> Void)? }
+    private final class Log { var steps: [String] = []; var delay: TimeInterval = 0; var frontmost = "Telegram"; var work: (() -> Void)?; var pid: pid_t = 1; var isHidden = false }
 
     private func environment(_ log: Log, isOwn: Bool, result: InsertionResult) -> RepeatInsertion.Environment {
         .init(isOwnAppActive: { isOwn },
               hideApp: { log.steps.append("hide") },
               schedule: { log.delay = $0; log.work = $1 },
-              captureFocus: { FocusSnapshot(pid: 1, bundleIdentifier: nil, appName: log.frontmost) },
+              isHistoryHidden: { log.isHidden },
+              captureFocus: { FocusSnapshot(pid: log.pid, bundleIdentifier: nil, appName: log.frontmost) },
               insert: { text, target, done in log.steps.append("\(text) → \(target?.appName ?? "?")"); done(result) },
               announce: { _, target in log.steps.append("announce \(target?.appName ?? "?")") })
     }
@@ -101,5 +102,31 @@ struct RepeatInsertionTests {
         RepeatInsertion.paste("текст", environment: environment(log, isOwn: false, result: .accessibilityDenied))
         log.work?()
         #expect(log.steps == ["текст → Telegram", "announce Telegram"])
+    }
+
+    /// История заперлась между нажатием и вставкой: текст наружу не уходит.
+    @Test func lockDuringDelayStopsPaste() {
+        let log = Log()
+        RepeatInsertion.paste("текст", environment: environment(log, isOwn: false, result: .pasted))
+        log.isHidden = true
+        log.work?()
+        #expect(log.steps.isEmpty)
+    }
+
+    /// Впереди остался сам Tranq: цели нет, текст ляжет в буфер.
+    @Test func neverTargetsOwnWindow() {
+        let log = Log()
+        log.pid = ProcessInfo.processInfo.processIdentifier
+        RepeatInsertion.paste("текст", environment: environment(log, isOwn: true, result: .copied))
+        log.work?()
+        #expect(log.steps == ["hide", "текст → ?", "announce ?"])
+    }
+
+    @Test func secondPasteWaitsForFirst() {
+        var gate = PasteGate()
+        let start = Date()
+        #expect(gate.enter(now: start) == 0)
+        #expect(gate.enter(now: start.addingTimeInterval(0.1)) > 0)
+        #expect(gate.enter(now: start.addingTimeInterval(PasteGate.hold)) == 0)
     }
 }

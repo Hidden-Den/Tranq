@@ -24,8 +24,24 @@ public enum InsertionResult: Equatable {
     case accessibilityDenied
 }
 
+/// Разводит вставки по времени: буфер обмена один, и вторая вставка подменила бы текст первой до её ⌘V.
+struct PasteGate {
+    /// Активация приложения перед ⌘V и время, за которое оно забирает текст из буфера.
+    static let hold: TimeInterval = 0.4
+    private var busyUntil = Date.distantPast
+
+    /// Сколько ждать. Ноль — место занято за вызвавшим.
+    mutating func enter(now: Date = Date()) -> TimeInterval {
+        guard now >= busyUntil else { return busyUntil.timeIntervalSince(now) }
+        busyUntil = now.addingTimeInterval(Self.hold)
+        return 0
+    }
+}
+
 public final class InsertionService {
     public static let shared = InsertionService()
+    /// Только с главного потока, как и сама вставка.
+    private var gate = PasteGate()
 
     private init() {}
 
@@ -89,6 +105,14 @@ public final class InsertionService {
             copyToPasteboard(text: text, markTransient: false)
             AppLogger.shared.info("Insertion", "Целевое приложение не определено — текст скопирован в буфер")
             completion(.copied)
+            return
+        }
+
+        let wait = gate.enter()
+        guard wait == 0 else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                self.paste(text: text, target: target, autoPasteEnabled: autoPasteEnabled, completion: completion)
+            }
             return
         }
 

@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import Combine
 @testable import Tranq
 
 /// Список записей: поиск, выбор и короткие даты.
@@ -33,6 +34,31 @@ struct HistoryBrowserTests {
         try await wait(browser)
         store.items.remove(at: 0)
         #expect(browser.visibleItems.map(\.text) == ["Отчёт готов"])
+    }
+
+    /// Список смотрит только на `HistoryBrowser`, поэтому о новой записи он узнаёт через него.
+    @Test func newNoteRefreshesListAndSearch() async throws {
+        let (store, browser) = make(["Собери отчёт"])
+        var changes = 0
+        let watch = browser.objectWillChange.sink { _ in changes += 1 }
+        store.insert(TranscriptionItem(date: "24.12.2026, 12:01", text: "Новый отчёт", duration: "2 сек"))
+        #expect(changes > 0)
+        browser.query = "новый"
+        try await wait(browser)
+        store.insert(TranscriptionItem(date: "24.12.2026, 12:02", text: "Новый созвон", duration: "2 сек"))
+        for _ in 0..<300 where browser.visibleItems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(browser.visibleItems.map(\.text) == ["Новый созвон", "Новый отчёт"])
+        watch.cancel()
+    }
+
+    @Test func lastQueryWinsRace() async throws {
+        let (store, browser) = make(["Отчёт"])
+        browser.query = "отчёт"
+        browser.query = "созвон"
+        store.items = [TranscriptionItem(date: "24.12.2026, 12:03", text: "Созвон", duration: "2 сек")]
+        browser.query = "отчёт"
+        try await wait(browser)
+        #expect(browser.visibleItems.isEmpty)
     }
 
     @Test func selectionMarksNoteAsRead() {
