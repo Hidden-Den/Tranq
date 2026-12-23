@@ -22,6 +22,20 @@ public enum FallbackReason: Equatable {
     case hardware
     case emptyResponse
     case rejected(String)
+
+    /// Запись причины в заметке: читается при разборе диктовок, поэтому значения не меняются.
+    var noteValue: String {
+        switch self {
+        case .shortPhrase: return "shortPhrase"
+        case .notConfigured: return "notConfigured"
+        case .providerUnavailable: return "providerUnavailable"
+        case .providerError(let code): return "providerError: \(code)"
+        case .timeout: return "timeout"
+        case .hardware: return "hardware"
+        case .emptyResponse: return "emptyResponse"
+        case .rejected(let reason): return "rejected: \(reason)"
+        }
+    }
 }
 
 public struct CleanupResult: Equatable {

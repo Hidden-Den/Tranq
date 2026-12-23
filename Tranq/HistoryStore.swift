@@ -11,6 +11,8 @@ struct TranscriptionItem: Identifiable, Codable, Hashable {
     var spokenText: String?
     /// Момент создания: стабильный порядок заметок одной минуты. У заметок прошлых версий пусто.
     var createdAt: Date? = Date()
+    /// Почему текст вставлен без модели. Пусто, если модель ответила, и у заметок до 3.8.
+    var fallbackReason: String?
 
     /// Показывать ли переключатель «Итог / Сказано»: только если сказанное отличается от итога.
     var showsSpokenToggle: Bool {
@@ -19,7 +21,7 @@ struct TranscriptionItem: Identifiable, Codable, Hashable {
     }
 
     func withText(_ newText: String) -> TranscriptionItem {
-        TranscriptionItem(id: id, date: date, text: newText, duration: duration, speedup: speedup, isUnread: isUnread, spokenText: spokenText, createdAt: createdAt)
+        TranscriptionItem(id: id, date: date, text: newText, duration: duration, speedup: speedup, isUnread: isUnread, spokenText: spokenText, createdAt: createdAt, fallbackReason: fallbackReason)
     }
 
     static let dateFormat = "dd.MM.yyyy, HH:mm"

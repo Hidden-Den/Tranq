@@ -39,6 +39,8 @@ final class TranscriptionPipeline {
         case noRecognizer
         case audioUnreadable
         case nothingRecognized(audioSeconds: Double)
+        /// Короче `minimumSpeechSeconds`: случайное касание клавиши.
+        case tooShort
     }
 
     /// Насколько назад от границы фрагмента искать паузу, в секундах.
@@ -108,7 +110,8 @@ final class TranscriptionPipeline {
 
         guard !Self.isTooShortForSpeech(reader.durationSeconds) else {
             if ownsAudioFile { TempFiles.remove(audioURL) }
-            return .failure(.nothingRecognized(audioSeconds: audioSeconds))
+            AppLogger.shared.info("Recognition", "Касание короче \(Self.minimumSpeechSeconds) с, запись пропущена")
+            return .failure(.tooShort)
         }
 
         AppLogger.shared.info("Pipeline", "Этап 1: Распознавание через \(recognizer.displayName)", details: String(format: "аудио %.1f с", reader.durationSeconds))

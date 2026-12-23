@@ -9,25 +9,30 @@ struct HighlightTarget: Equatable {
     let isMinimized: Bool
 }
 
-/// Салатовая неоновая рамка. Цвет единственный на всё приложение: это индикатор
-/// состояния «идёт запись», внутри окон Tranq он не появляется.
+/// Неоновая рамка, индикатор состояния «идёт запись». Цвет выбирается в настройках,
+/// внутри окон Tranq он виден только там, кружками выбора.
 struct WindowHighlightView: View {
-    private static let line = Color(hex: "#CBFF6E")
-    private static let glowNear = Color(hex: "#B6F040")
-    private static let glowFar = Color(hex: "#9FE03A")
+    let color: HighlightColor
 
     @State private var dimmed = false
 
     var body: some View {
         RoundedRectangle(cornerRadius: WindowHighlightGeometry.cornerRadius, style: .continuous)
-            .strokeBorder(Self.line, lineWidth: WindowHighlightGeometry.lineWidth)
-            .shadow(color: Self.glowNear.opacity(0.8), radius: 7)
-            .shadow(color: Self.glowFar.opacity(0.33), radius: 17)
+            .strokeBorder(color.line, lineWidth: WindowHighlightGeometry.lineWidth)
+            .shadow(color: color.glowNear.opacity(0.8), radius: 7)
+            .shadow(color: color.glowFar.opacity(0.33), radius: 17)
             .padding(WindowHighlightGeometry.glowOutset)
             .opacity(dimmed ? 0.62 : 1.0)
             .animation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true), value: dimmed)
             .onAppear { dimmed = true }
     }
+}
+
+/// Берёт цвет из настроек, поэтому он меняется сразу.
+private struct PreferredHighlightView: View {
+    @ObservedObject var preferences = AppPreferences.shared
+
+    var body: some View { WindowHighlightView(color: preferences.highlightColor) }
 }
 
 /// Панель рамки. У развёрнутого окна она вместе с запасом на свечение выходит за края
@@ -108,9 +113,13 @@ final class WindowHighlightManager {
     func tickForTesting() { tick() }
 
     func start() {
-        guard !isTracking else { return }
-        isTracking = true
+        // Прошлая запись могла ещё обрабатываться и держать рамку за своим приложением
         pinnedPid = nil
+        guard !isTracking else {
+            tick()
+            return
+        }
+        isTracking = true
 
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
@@ -226,7 +235,7 @@ final class WindowHighlightManager {
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-        let hostingView = NSHostingView(rootView: WindowHighlightView())
+        let hostingView = NSHostingView(rootView: PreferredHighlightView())
         hostingView.wantsLayer = true
         hostingView.layer?.backgroundColor = NSColor.clear.cgColor
         hostingView.layer?.isOpaque = false
@@ -249,6 +258,12 @@ final class WindowHighlightManager {
             windowRect: window.map(windowRect(of:)) ?? nil,
             isMinimized: window.map(isMinimized(_:)) ?? false
         )
+    }
+
+    /// Окно, в которое сейчас пойдёт текст. Пусто без прав Accessibility и у приложений без окон.
+    static func focusedWindowRect() -> CGRect? {
+        guard AXIsProcessTrusted() else { return nil }
+        return accessibilityTarget()?.windowRect
     }
 
     private static func focusedWindow(pid: pid_t) -> AXUIElement? {

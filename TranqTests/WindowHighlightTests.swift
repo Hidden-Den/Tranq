@@ -234,3 +234,19 @@ final class Holder<T>: @unchecked Sendable {
     var value: T
     init(_ value: T) { self.value = value }
 }
+
+@MainActor
+struct WindowHighlightRestartTests {
+    /// Новая запись, начатая до конца обработки прошлой, снимает закрепление за прошлым приложением.
+    @Test func restartReleasesPinnedApp() {
+        let rect = CGRect(x: 100, y: 100, width: 400, height: 300)
+        let current = Holder<HighlightTarget?>(HighlightTarget(pid: 1, windowRect: rect, isMinimized: false))
+        let manager = WindowHighlightManager(targetProvider: { current.value }, isEnabled: { true }, isAXTrusted: { true })
+        manager.start()
+        manager.pin(to: 1)
+        current.value = HighlightTarget(pid: 2, windowRect: rect, isMinimized: false)
+        manager.start()
+        #expect(manager.isPanelVisible)
+        manager.stop()
+    }
+}

@@ -14,35 +14,33 @@ struct SoundEffect {
 
 /// Координатор диктовки: запись, запуск конвейера и вставка результата.
 ///
-/// Публикует только редко меняющееся состояние для HUD. Индикатор громкости живёт в
-/// `RecordingMeter`, история — в `HistoryStore`, воспроизведение — в `PlaybackController`.
+/// Состояние окошка живёт в `DictationOverlay`, индикатор громкости — в `RecordingMeter`,
+/// история — в `HistoryStore`, воспроизведение — в `PlaybackController`.
 /// Все методы вызываются с главного потока.
 final class AudioCapture: ObservableObject {
-    static let shared = AudioCapture()
-
-    @Published var isRecording = false
-    @Published var isSynthesizingThought = false
-    @Published var hudStatusMessage: String?
-    @Published var transcribedText = ""
-    @Published var warningMessage: String?
-    @Published var isSuccessDone = false
-    /// Подпись необычного режима для окошка записи: имя правила. Пусто при обычной очистке.
-    @Published var modeLabel = ""
-
-    private let contextCapture = DictationContextCapture()
-    private let recorder = AudioRecorder()
-    private let pipeline = TranscriptionPipeline.shared
-    private let history = HistoryStore.shared
-    private let preferences = AppPreferences.shared
-    private var escMonitor: Any?
-    /// Помнит, что «ИИ не настроен» уже показано в этом запуске.
-    private var fallbackNoticeThrottle = FallbackNoticeThrottle()
-
-    private init() {
+    static let shared: AudioCapture = {
         TempFiles.purgeStale()
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) {
             UpdateService.shared.checkUpdates()
         }
+        return AudioCapture(environment: DictationEnvironment(), overlay: .shared)
+    }()
+
+    @Published var isRecording = false
+
+    private let environment: DictationEnvironment
+    private let overlay: DictationOverlay
+    /// Номер текущей записи в окошке.
+    private var session = 0
+    private let contextCapture = DictationContextCapture()
+    private let history = HistoryStore.shared
+    private var escMonitor: Any?
+    /// Помнит, что «ИИ не настроен» уже показано в этом запуске.
+    private var fallbackNoticeThrottle = FallbackNoticeThrottle()
+
+    init(environment: DictationEnvironment, overlay: DictationOverlay) {
+        self.environment = environment
+        self.overlay = overlay
     }
 
     // MARK: - Запись
@@ -53,17 +51,15 @@ final class AudioCapture: ObservableObject {
 
     func startRecording() {
         guard !isRecording else { return }
-        isSynthesizingThought = false
-        hudStatusMessage = nil
 
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        switch environment.microphoneStatus() {
         case .notDetermined:
-            AVCaptureDevice.requestAccess(for: .audio) { granted in
-                if granted { DispatchQueue.main.async { self.startRecording() } }
+            environment.requestMicrophone { [weak self] granted in
+                if granted { self?.startRecording() } else { self?.failToStart(.microphoneDenied) }
             }
             return
         case .denied, .restricted:
-            transcribedText = String(localized: "Нет доступа к микрофону.")
+            failToStart(.microphoneDenied)
             return
         case .authorized:
             break
@@ -73,42 +69,47 @@ final class AudioCapture: ObservableObject {
 
         let meter = RecordingMeter.shared
         meter.reset()
-        guard recorder.start(onMeter: { power, elapsed in
+        guard environment.recorder.start(onMeter: { power, elapsed in
             meter.push(averagePowerDb: power, elapsed: elapsed)
             OverlayPanelManager.shared.keepFront()
-        }) else { return }
+        }) else {
+            failToStart(.recordingFailed)
+            return
+        }
 
+        isRecording = true
         beginDictationContext()
-        SoundEffect.playStart()
+        environment.playStart()
         AppLogger.shared.info("Recording", "Запись началась", details: "режим: \(HotKeySettings.shared.mode == .pushToTalk ? "рация" : "переключатель")")
-        // Пока человек говорит, заранее поднимаем модели, чтобы распознавание и синтез стартовали без загрузки
-        SpeechRecognizerFactory.current()?.prewarm()
-        ThoughtSynthesizer.shared.prewarmConnection(for: VoiceIntelligenceSettings.shared.engine)
+        environment.prewarm()
 
         escMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
             if event.keyCode == 53 { DispatchQueue.main.async { self?.cancelRecording() } }
         }
+        environment.beginHighlight()
+    }
 
-        warningMessage = nil
-        isRecording = true
-        transcribedText = String(localized: "Запись идет...")
-        OverlayPanelManager.shared.showOverlay()
-        WindowHighlightManager.beginTracking()
+    /// Запись не началась: окошко говорит почему. Рамка прошлой записи снимается, её окошко уже занято.
+    private func failToStart(_ result: OverlayResult) {
+        AppLogger.shared.warn("Recording", "Запись не началась", details: result.title)
+        environment.playWarning()
+        environment.endHighlight()
+        overlay.fail(result)
     }
 
     func stopRecording() {
         guard isRecording else { return }
         removeEscMonitor()
-        let focusTarget = InsertionService.shared.captureFocus()
-        if let focusTarget { WindowHighlightManager.pinTracking(to: focusTarget.pid) }
+        isRecording = false
+        let session = session
+        let focusTarget = environment.captureFocus()
+        if let focusTarget { environment.pinHighlight(focusTarget.pid) }
         // Контекст фиксируется сразу: новая запись сразу после этой не должна его подменить
         let frozenContext = contextCapture.freeze()
-        hudStatusMessage = nil
-        modeLabel = ""
 
-        guard let recording = recorder.stop() else {
-            isRecording = false
-            WindowHighlightManager.endTracking()
+        guard let recording = environment.recorder.stop() else {
+            AppLogger.shared.warn("Recording", "Запись остановлена без файла")
+            finish(.unreadable, for: session)
             return
         }
         AppLogger.shared.info(
@@ -117,9 +118,8 @@ final class AudioCapture: ObservableObject {
             details: String(format: "длительность %.1f с, цель вставки: %@", recording.duration, focusTarget?.appName ?? "?")
         )
 
-        isRecording = false
-        RecordingMeter.shared.reset()
-        transcribedText = String(localized: "Расшифровка...")
+        overlay.advance(to: .recognizing, for: session)
+        overlay.relocate(for: session)
 
         Task { @MainActor [weak self] in
             guard let self else {
@@ -135,15 +135,11 @@ final class AudioCapture: ObservableObject {
                 focusTarget: focusTarget,
                 level: resolved.level
             )
-            self.pipeline.run(job, onStageTwoStarted: { [weak self] in
-                self?.isSynthesizingThought = true
-            }, progress: { _ in }) { [weak self] result in
+            self.environment.run(job, { [weak self] in
+                self?.overlay.advance(to: .cleaning, for: session)
+            }) { [weak self] result in
                 defer { TempFiles.remove(recording.url) }
-                guard let self else { return }
-                self.isSynthesizingThought = false
-                self.handle(result, job: job) {
-                    OverlayPanelManager.shared.scheduleHide(after: 1.0)
-                }
+                self?.handle(result, job: job, session: session)
             }
         }
     }
@@ -157,16 +153,17 @@ final class AudioCapture: ObservableObject {
     /// Снимает контекст при начале записи. Подпись режима сначала по приложению, потом уточняется по сайту.
     private func beginDictationContext() {
         let app = NSWorkspace.shared.frontmostApplication.map { (pid: $0.processIdentifier, bundleId: $0.bundleIdentifier) }
-        modeLabel = resolveLevel(for: DictationContext(bundleId: app?.bundleId, host: nil)).overlayLabel ?? ""
+        let session = overlay.begin(rule: resolveLevel(for: DictationContext(bundleId: app?.bundleId, host: nil)).overlayLabel ?? "")
+        self.session = session
         let hasSiteRules = DictationRuleStore.shared.rules.contains { rule in
             if case .site = rule.target { return rule.isEnabled }
             return false
         }
         contextCapture.begin(app: app, readsHost: hasSiteRules) { [weak self] host in
             DispatchQueue.main.async {
-                guard let self, self.isRecording else { return }
+                guard let self else { return }
                 let context = DictationContext(bundleId: app?.bundleId, host: host)
-                self.modeLabel = self.resolveLevel(for: context).overlayLabel ?? ""
+                self.overlay.setRule(self.resolveLevel(for: context).overlayLabel ?? "", for: session)
             }
         }
     }
@@ -176,24 +173,20 @@ final class AudioCapture: ObservableObject {
         guard isRecording else { return }
         // Esc ловится и в чужих окнах: длинную речь не стираем, а кладём в историю без вставки
         let frozenContext = contextCapture.freeze()
-        if let recording = recorder.stop() {
+        var keptInHistory = false
+        if let recording = environment.recorder.stop() {
             AppLogger.shared.info("Recording", "Запись отменена", details: CancelledRecording.logDetails(duration: recording.duration))
             if CancelledRecording.keepsSpeech(duration: recording.duration) {
+                keptInHistory = true
                 keepInHistory(recording, context: frozenContext)
             } else {
                 TempFiles.remove(recording.url)
             }
         }
-        SoundEffect.playCancel()
-        warningMessage = nil
+        environment.playCancel()
         isRecording = false
-        isSynthesizingThought = false
-        hudStatusMessage = nil
-        modeLabel = ""
-        RecordingMeter.shared.reset()
-        transcribedText = String(localized: "Запись отменена")
-        OverlayPanelManager.shared.hideOverlay()
-        WindowHighlightManager.endTracking()
+        environment.endHighlight()
+        overlay.finish(.cancelled(keptInHistory: keptInHistory), for: session)
     }
 
     /// Распознаёт отменённую запись и сохраняет её в историю. Окошко, подсветка и поле ввода
@@ -210,7 +203,7 @@ final class AudioCapture: ObservableObject {
                 focusTarget: nil,
                 level: resolved.level
             )
-            self.pipeline.run(job, progress: { _ in }) { [weak self] result in
+            self.environment.run(job, {}) { [weak self] result in
                 defer { TempFiles.remove(recording.url) }
                 switch result {
                 case .success(let output):
@@ -232,29 +225,45 @@ final class AudioCapture: ObservableObject {
 
     // MARK: - Результат
 
-    private func handle(
-        _ result: Result<TranscriptionPipeline.Output, TranscriptionPipeline.Failure>,
-        job: TranscriptionPipeline.Job,
-        then next: @escaping () -> Void
-    ) {
+    private func handle(_ result: DictationEnvironment.PipelineResult, job: TranscriptionPipeline.Job, session: Int) {
         switch result {
-        case .failure(let failure):
-            let message: String
-            switch failure {
-            case .noRecognizer, .nothingRecognized:
-                if case .nothingRecognized(let seconds) = failure {
-                    AppLogger.shared.warn("Recognition", "Речь не распознана", details: String(format: "аудио %.1f с", seconds))
-                }
-                message = String(localized: "Речь не распознана")
-            case .audioUnreadable:
-                message = String(localized: "Ошибка чтения файла")
-            }
-            WindowHighlightManager.endTracking()
-            OverlayPanelManager.shared.showWarning(message: message)
+        case .failure(.tooShort):
+            // Случайное касание клавиши: предупреждать не о чем
+            guard overlay.isCurrent(session) else { return }
+            environment.endHighlight()
+            overlay.close(for: session)
+        case .failure(.audioUnreadable):
+            finish(.unreadable, for: session)
+        case .failure(.noRecognizer):
+            finish(.notRecognized, for: session)
+        case .failure(.nothingRecognized(let seconds)):
+            AppLogger.shared.warn("Recognition", "Речь не распознана", details: String(format: "аудио %.1f с", seconds))
+            finish(.notRecognized, for: session)
         case .success(let output):
             save(output)
-            insert(output, target: job.focusTarget, then: next)
+            environment.insert(output.finalText, job.focusTarget) { [weak self] inserted in
+                self?.finishInsertion(inserted, output: output, target: job.focusTarget, session: session)
+            }
         }
+    }
+
+    /// Итог прошлой записи не трогает ни окошко, ни рамку, ни звук новой: звук попал бы в её микрофон.
+    private func finish(_ result: OverlayResult, for session: Int) {
+        guard overlay.isCurrent(session) else { return }
+        if result.kind == .failure { environment.playWarning() } else { environment.playSuccess() }
+        environment.endHighlight()
+        overlay.finish(result, for: session)
+    }
+
+    private func finishInsertion(_ inserted: InsertionResult, output: TranscriptionPipeline.Output, target: FocusSnapshot?, session: Int) {
+        // «ИИ не настроен» показывается раз за запуск: непоказанное не должно этот раз потратить
+        guard overlay.isCurrent(session) else { return }
+        let notice = fallbackNoticeThrottle.message(
+            for: output.fallback,
+            providerID: AIProviderStore.shared.providerID,
+            engine: VoiceIntelligenceSettings.shared.engine
+        )
+        finish(.insertion(inserted, appName: target?.appName, notice: notice), for: session)
     }
 
     private func save(_ output: TranscriptionPipeline.Output) {
@@ -271,46 +280,11 @@ final class AudioCapture: ObservableObject {
             duration: durationText,
             speedup: output.speedup,
             isUnread: true,
-            spokenText: output.rawText
+            spokenText: output.rawText,
+            fallbackReason: output.fallback?.noteValue
         )
         history.storeAudio(for: item.id, from: output.audioURL, move: output.ownsAudioFile)
         history.insert(item)
         NotificationCenter.default.post(name: NSNotification.Name("AutoSelectNote"), object: item.id)
-    }
-
-    private func insert(_ output: TranscriptionPipeline.Output, target: FocusSnapshot?, then next: @escaping () -> Void) {
-        transcribedText = output.finalText
-        isSuccessDone = true
-        let fallbackNotice = fallbackNoticeThrottle.message(
-            for: output.fallback,
-            providerID: AIProviderStore.shared.providerID,
-            engine: VoiceIntelligenceSettings.shared.engine
-        )
-
-        if !preferences.autoPasteEnabled {
-            InsertionService.shared.copyToPasteboard(text: output.finalText, markTransient: false)
-            hudStatusMessage = fallbackNotice
-            SoundEffect.playSuccess()
-            WindowHighlightManager.endTracking()
-            next()
-            return
-        }
-        InsertionService.shared.paste(text: output.finalText, target: target, autoPasteEnabled: true) { [weak self] result in
-            DispatchQueue.main.async {
-                switch result {
-                case .pasted:
-                    self?.hudStatusMessage = fallbackNotice
-                case .copied, .focusChanged:
-                    self?.hudStatusMessage = String(localized: "Скопировано")
-                case .secureInput:
-                    self?.hudStatusMessage = String(localized: "Защищенный ввод")
-                case .accessibilityDenied:
-                    self?.hudStatusMessage = String(localized: "Нет прав")
-                }
-                SoundEffect.playSuccess()
-                WindowHighlightManager.endTracking()
-                next()
-            }
-        }
     }
 }

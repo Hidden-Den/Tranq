@@ -1,0 +1,350 @@
+import Testing
+import Foundation
+import AVFoundation
+@testable import Tranq
+
+private final class FakeRecorder: AudioRecording {
+    var starts = true
+    /// Пусто — запись остановилась без файла.
+    var duration: TimeInterval? = 5
+
+    func start(onMeter: @escaping (Float, TimeInterval) -> Void) -> Bool { starts }
+
+    func stop() -> AudioRecorder.Recording? {
+        duration.map { .init(url: TempFiles.makeURL(prefix: "overlay-test", ext: "wav"), duration: $0) }
+    }
+}
+
+private final class FakePresenter: OverlayPresenting {
+    var isShown = false
+    func show() { isShown = true }
+    func hide() { isShown = false }
+    func relocate() {}
+}
+
+/// Диктовка без микрофона, модели и окон: ответы конвейера и таймеры дёргает тест.
+@MainActor
+private final class Rig {
+    let recorder = FakeRecorder()
+    let presenter = FakePresenter()
+    var status = AVAuthorizationStatus.authorized
+    var grants = false
+    var insertion = InsertionResult.pasted
+    var jobs: [(cleaning: () -> Void, finish: (DictationEnvironment.PipelineResult) -> Void)] = []
+    var inserted: [String] = []
+    var timers: [(delay: TimeInterval, fire: () -> Void)] = []
+    var highlightOn = false
+    var sounds: [String] = []
+    private(set) var overlay: DictationOverlay!
+    private(set) var capture: AudioCapture!
+
+    init() {
+        overlay = DictationOverlay { [unowned self] delay, work in timers.append((delay, work)) }
+        overlay.presenter = presenter
+        var environment = DictationEnvironment()
+        environment.recorder = recorder
+        environment.microphoneStatus = { [unowned self] in status }
+        environment.requestMicrophone = { [unowned self] completion in completion(grants) }
+        environment.prewarm = {}
+        environment.captureFocus = { FocusSnapshot(pid: 1, bundleIdentifier: "test.app", appName: "Заметки") }
+        environment.run = { [unowned self] _, cleaning, completion in jobs.append((cleaning, completion)) }
+        environment.insert = { [unowned self] text, _, completion in
+            inserted.append(text)
+            completion(insertion)
+        }
+        environment.beginHighlight = { [unowned self] in highlightOn = true }
+        environment.pinHighlight = { _ in }
+        environment.endHighlight = { [unowned self] in highlightOn = false }
+        environment.playStart = { [unowned self] in sounds.append("start") }
+        environment.playSuccess = { [unowned self] in sounds.append("success") }
+        environment.playCancel = { [unowned self] in sounds.append("cancel") }
+        environment.playWarning = { [unowned self] in sounds.append("warning") }
+        capture = AudioCapture(environment: environment, overlay: overlay)
+    }
+
+    /// Записывает и ждёт, пока задание дойдёт до конвейера.
+    func dictate() async throws {
+        let before = jobs.count
+        capture.startRecording()
+        capture.stopRecording()
+        for _ in 0..<200 where jobs.count == before { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(jobs.count == before + 1)
+    }
+
+    var result: OverlayResult? {
+        if case .result(let result) = overlay.content.phase { return result }
+        return nil
+    }
+}
+
+private func output(_ text: String, fallback: FallbackReason? = nil) -> TranscriptionPipeline.Output {
+    .init(noteId: UUID(), rawText: text, stageOneText: text, finalText: text, isTransformedByAI: fallback == nil,
+          fallback: fallback, words: [], audioSeconds: 5, speedup: 1,
+          audioURL: TempFiles.makeURL(prefix: "overlay-test", ext: "wav"), ownsAudioFile: false)
+}
+
+@Suite(.serialized) @MainActor
+struct DictationOverlayTests {
+    @Test func normalDictationGoesThroughAllPhases() async throws {
+        let rig = Rig()
+        rig.capture.startRecording()
+        #expect(rig.overlay.content.phase == .recording)
+        #expect(rig.highlightOn)
+        rig.capture.stopRecording()
+        #expect(rig.overlay.content.phase == .recognizing)
+        for _ in 0..<200 where rig.jobs.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(rig.jobs.count == 1)
+        rig.jobs[0].cleaning()
+        #expect(rig.overlay.content.phase == .cleaning)
+        rig.jobs[0].finish(.success(output("текст")))
+        #expect(rig.result?.kind == .success)
+        #expect(rig.result?.appName == "Заметки")
+        #expect(!rig.highlightOn)
+        #expect(rig.timers.map(\.delay) == [1.0])
+        rig.timers[0].fire()
+        #expect(!rig.presenter.isShown)
+    }
+
+    /// Раньше галочка прошлой записи появлялась посреди новой, а через секунду окошко и рамка пропадали.
+    @Test func previousResultLeavesNewRecordingAlone() async throws {
+        let rig = Rig()
+        try await rig.dictate()
+        rig.capture.startRecording()
+        rig.jobs[0].cleaning()
+        rig.jobs[0].finish(.success(output("первая фраза прошлой записи")))
+
+        #expect(rig.overlay.content.phase == .recording)
+        #expect(rig.presenter.isShown)
+        #expect(rig.highlightOn)
+        #expect(rig.timers.isEmpty)
+        #expect(rig.sounds == ["start", "start"])
+        #expect(rig.inserted == ["первая фраза прошлой записи"])
+        #expect(HistoryStore.shared.items.contains { $0.text == "первая фраза прошлой записи" })
+    }
+
+    @Test func previousFailureLeavesNewRecordingAlone() async throws {
+        let rig = Rig()
+        try await rig.dictate()
+        rig.capture.startRecording()
+        rig.jobs[0].finish(.failure(.nothingRecognized(audioSeconds: 5)))
+        #expect(rig.overlay.content.phase == .recording)
+        #expect(rig.highlightOn)
+    }
+
+    /// Таймер скрытия прошлого результата не закрывает окошко новой записи.
+    @Test func oldHideTimerDoesNotCloseNewRecording() async throws {
+        let rig = Rig()
+        try await rig.dictate()
+        rig.jobs[0].finish(.success(output("текст")))
+        rig.capture.startRecording()
+        rig.timers[0].fire()
+        #expect(rig.presenter.isShown)
+        #expect(rig.overlay.content.phase == .recording)
+    }
+
+    @Test(arguments: [AVAuthorizationStatus.denied, .restricted, .notDetermined])
+    func deniedMicrophoneIsExplained(status: AVAuthorizationStatus) {
+        let rig = Rig()
+        rig.status = status
+        rig.capture.startRecording()
+        #expect(!rig.capture.isRecording)
+        #expect(rig.result == .microphoneDenied)
+        #expect(rig.presenter.isShown)
+        #expect(rig.timers.map(\.delay) == [3.5])
+    }
+
+    @Test func failedStartIsExplained() {
+        let rig = Rig()
+        rig.recorder.starts = false
+        rig.capture.startRecording()
+        #expect(!rig.capture.isRecording)
+        #expect(rig.result == .recordingFailed)
+    }
+
+    /// Окошко занято ошибкой новой записи: рамка прошлой не должна остаться навсегда.
+    @Test func failedStartDuringProcessingRemovesHighlight() async throws {
+        let rig = Rig()
+        try await rig.dictate()
+        rig.recorder.starts = false
+        rig.capture.startRecording()
+        #expect(!rig.highlightOn)
+    }
+
+    @Test func recordingWithoutFileDoesNotHang() {
+        let rig = Rig()
+        rig.recorder.duration = nil
+        rig.capture.startRecording()
+        rig.capture.stopRecording()
+        #expect(rig.result == .unreadable)
+        #expect(!rig.highlightOn)
+        #expect(rig.timers.count == 1)
+    }
+
+    @Test func accidentalTouchClosesSilently() async throws {
+        let rig = Rig()
+        try await rig.dictate()
+        rig.jobs[0].finish(.failure(.tooShort))
+        #expect(!rig.presenter.isShown)
+        #expect(!rig.highlightOn)
+        #expect(!rig.sounds.contains("warning"))
+    }
+
+    @Test(arguments: [(1.0, false, 1.0), (5.0, true, 2.5)])
+    func cancelSaysWhetherSpeechIsKept(duration: TimeInterval, kept: Bool, delay: TimeInterval) {
+        let rig = Rig()
+        rig.recorder.duration = duration
+        rig.capture.startRecording()
+        rig.capture.cancelRecording()
+        #expect(rig.result == .cancelled(keptInHistory: kept))
+        #expect(rig.result?.detail == (kept ? String(localized: "Речь в истории") : nil))
+        #expect(rig.timers.map(\.delay) == [delay])
+        #expect(!rig.highlightOn)
+    }
+
+    /// Раньше вместо причины было видно только «Скопировано».
+    @Test func modelFailureIsShownWhenTextIsOnlyCopied() async throws {
+        let rig = Rig()
+        rig.insertion = .copied
+        try await rig.dictate()
+        rig.jobs[0].finish(.success(output("текст", fallback: .timeout)))
+        #expect(rig.result?.title == String(localized: "ИИ не ответил"))
+        #expect(rig.result?.detail == String(localized: "Текст в буфере"))
+    }
+
+    @Test func fallbackReasonIsSavedInNote() async throws {
+        let rig = Rig()
+        try await rig.dictate()
+        rig.jobs[0].finish(.success(output("заметка с причиной отката", fallback: .providerError(503))))
+        let note = HistoryStore.shared.items.first { $0.text == "заметка с причиной отката" }
+        #expect(note?.fallbackReason == "providerError: 503")
+    }
+
+    /// Окошко прошлой записи скрыто новой: «ИИ не настроен» не показан и должен дождаться следующего раза.
+    @Test func unseenNoticeIsNotSpent() async throws {
+        let rig = Rig()
+        try await rig.dictate()
+        try await rig.dictate()
+        rig.jobs[0].finish(.success(output("раз", fallback: .notConfigured)))
+        rig.jobs[1].finish(.success(output("два", fallback: .notConfigured)))
+        #expect(rig.result?.title == String(localized: "ИИ не настроен"))
+    }
+}
+
+struct OverlayResultTests {
+    @Test func everyInsertionOutcomeKeepsTheReason() {
+        let outcomes: [InsertionResult] = [.pasted, .copied, .focusChanged(targetAppName: "A", currentAppName: "B"),
+                                           .secureInput(appName: "A"), .accessibilityDenied]
+        for outcome in outcomes {
+            let result = OverlayResult.insertion(outcome, appName: "A", notice: "причина")
+            #expect([result.title, result.detail].contains("причина"))
+            #expect(result.kind == .warning)
+        }
+    }
+
+    @Test func plainOutcomes() {
+        #expect(OverlayResult.insertion(.pasted, appName: "A", notice: nil).appName == "A")
+        #expect(OverlayResult.insertion(.copied, appName: "A", notice: nil).kind == .clipboard)
+        #expect(OverlayResult.insertion(.secureInput(appName: "A"), appName: "A", notice: nil).detail == String(localized: "Текст в буфере"))
+    }
+
+    /// У каждой строки окошка есть перевод: раньше «Скопировано» и причины сбоя показывались по-русски и в английском.
+    @Test func everyStringIsTranslated() throws {
+        let english = try #require(Bundle.main.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)))
+        for key in ["Вставлено", "Вставлено без ИИ", "Текст в буфере", "Скопировано", "Вставьте через ⌘V", "Защищенный ввод",
+                    "Нет доступа", "Отменено", "Речь в истории", "Речь не распознана", "Запись не читается",
+                    "Микрофон недоступен", "Разрешите в настройках", "Запись не началась", "Очистка", "Overlay.Recognizing",
+                    "Шлюз недоступен", "Ошибка шлюза", "ИИ недоступен", "Ошибка ИИ", "ИИ не ответил", "ИИ не настроен",
+                    "Монохром", "Лёд", "Синий", "Сирень", "Розовый", "Салатовый", "Цвет подсветки", "Положение окна", "Сверху", "Снизу"] {
+            let value = english.localizedString(forKey: key, value: nil, table: nil)
+            #expect(value != key && value.range(of: "[а-яё]", options: [.regularExpression, .caseInsensitive]) == nil, "\(key)")
+        }
+    }
+}
+
+struct OverlayPlacementTests {
+    private let size = CGSize(width: 244, height: 48)
+    /// MacBook с вырезом, Dock скрыт.
+    private let notched = ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
+                                         visibleFrame: CGRect(x: 0, y: 0, width: 1728, height: 1079), notchHeight: 38)
+    /// Монитор без выреза слева и выше главного, Dock 70 точек.
+    private let flat = ScreenGeometry(frame: CGRect(x: -1920, y: 200, width: 1920, height: 1080),
+                                      visibleFrame: CGRect(x: -1920, y: 270, width: 1920, height: 985))
+
+    private func rect(_ position: OverlayPosition, _ screen: ScreenGeometry, _ window: CGRect? = nil) -> CGRect {
+        OverlayPlacement.hudRect(size: size, position: position, screen: screen, window: window)
+    }
+
+    @Test func topIsBelowMenuBarAndCentered() {
+        #expect(rect(.top, notched).maxY == 1071)
+        #expect(rect(.top, notched).midX == 864)
+        #expect(rect(.top, flat).maxY == 1247)
+        #expect(rect(.top, flat).midX == -960)
+    }
+
+    @Test func bottomIsAboveDock() {
+        #expect(rect(.bottom, flat).minY == 282)
+        #expect(rect(.bottom, notched).minY == 12)
+    }
+
+    @Test func fullScreenIgnoresMenuBarAndDock() {
+        #expect(rect(.top, flat, flat.frame).maxY == 1272)
+        #expect(rect(.bottom, flat, flat.frame).minY == 212)
+    }
+
+    @Test func fullScreenStaysBelowNotch() {
+        #expect(rect(.top, notched, notched.frame).maxY == 1071)
+        let hiddenMenuBar = ScreenGeometry(frame: notched.frame, visibleFrame: notched.frame, notchHeight: 38)
+        #expect(rect(.top, hiddenMenuBar).maxY == 1071)
+    }
+
+    @Test func ordinaryWindowDoesNotCountAsFullScreen() {
+        #expect(rect(.bottom, flat, flat.visibleFrame).minY == 282)
+        #expect(rect(.top, flat, CGRect(x: -1900, y: 300, width: 800, height: 600)).maxY == 1247)
+    }
+
+    @Test func screenWithMostOfTheWindowWins() {
+        let frames = [notched.frame, flat.frame]
+        #expect(OverlayPlacement.screenIndex(for: CGRect(x: -900, y: 300, width: 1000, height: 500), among: frames) == 1)
+        #expect(OverlayPlacement.screenIndex(for: CGRect(x: 100, y: 300, width: 500, height: 500), among: frames) == 0)
+    }
+
+    /// Монитор отключили: экрана для окна нет, дальше берётся активный.
+    @Test func lostScreenGivesNothing() {
+        #expect(OverlayPlacement.screenIndex(for: CGRect(x: -900, y: 300, width: 500, height: 500), among: [notched.frame]) == nil)
+        #expect(OverlayPlacement.screenIndex(for: nil, among: [notched.frame]) == nil)
+    }
+}
+
+struct OverlayPreferenceTests {
+    private let defaults = UserDefaults(suiteName: "tranq-overlay-\(UUID().uuidString)")!
+
+    @Test func defaultsAreTopAndIce() {
+        #expect(AppPreferences.overlayPosition(in: defaults) == .top)
+        #expect(AppPreferences.highlightColor(in: defaults) == .ice)
+    }
+
+    @Test func storedValuesWinAndUnknownFallBack() {
+        defaults.set("bottom", forKey: "overlayPosition")
+        defaults.set("pink", forKey: "windowHighlightColor")
+        #expect(AppPreferences.overlayPosition(in: defaults) == .bottom)
+        #expect(AppPreferences.highlightColor(in: defaults) == .pink)
+        defaults.set("nowhere", forKey: "overlayPosition")
+        defaults.set("gold", forKey: "windowHighlightColor")
+        #expect(AppPreferences.overlayPosition(in: defaults) == .top)
+        #expect(AppPreferences.highlightColor(in: defaults) == .ice)
+    }
+}
+
+struct FallbackReasonNoteTests {
+    @Test func oldNoteReadsWithoutReason() throws {
+        let old = #"{"id":"6F1C1B52-0C62-4B52-9F0E-0C8C3A0F7D11","date":"19.11.2026, 10:00","text":"т","duration":"5 сек"}"#
+        let note = try JSONDecoder().decode(TranscriptionItem.self, from: Data(old.utf8))
+        #expect(note.fallbackReason == nil)
+    }
+
+    @Test func reasonSurvivesEditingAndCoding() throws {
+        let note = TranscriptionItem(date: "19.11.2026, 10:00", text: "т", duration: "5 сек", fallbackReason: "timeout")
+        #expect(note.withText("другой").fallbackReason == "timeout")
+        #expect(try JSONDecoder().decode(TranscriptionItem.self, from: JSONEncoder().encode(note)) == note)
+    }
+}

@@ -9,7 +9,7 @@ import Combine
 final class RecordingMeter: ObservableObject {
     static let shared = RecordingMeter()
 
-    static let barCount = 18
+    static let barCount = 34
     static let floorLevel: Float = 0.15
 
     @Published private(set) var samples: [Float] = Array(repeating: RecordingMeter.floorLevel, count: RecordingMeter.barCount)
