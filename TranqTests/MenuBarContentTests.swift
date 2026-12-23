@@ -124,9 +124,9 @@ struct RepeatInsertionTests {
 
     @Test func secondPasteWaitsForFirst() {
         var gate = PasteGate()
-        let start = Date()
-        #expect(gate.enter(now: start) == 0)
-        #expect(gate.enter(now: start.addingTimeInterval(0.1)) > 0)
-        #expect(gate.enter(now: start.addingTimeInterval(PasteGate.hold)) == 0)
+        #expect(gate.wait(now: 100) == 0)
+        gate.hold(now: 100)
+        #expect(gate.wait(now: 100.1) > 0)
+        #expect(gate.wait(now: 100 + PasteGate.hold) == 0)
     }
 }

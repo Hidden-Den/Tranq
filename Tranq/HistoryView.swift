@@ -24,7 +24,8 @@ final class HistoryBrowser: ObservableObject {
         // Список смотрит на этот объект, а не на хранилище: без пересылки новая запись в нём не появится
         store.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         store.$items.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
-            guard let self, !self.query.isEmpty, !self.isSearching else { return }
+            // Отложенный поиск и так возьмёт свежий список, а уже начатый нужно повторить
+            guard let self, !self.query.isEmpty, self.debounce == nil else { return }
             self.search()
         }.store(in: &bag)
     }
@@ -49,6 +50,7 @@ final class HistoryBrowser: ObservableObject {
 
     private func scheduleSearch() {
         debounce?.cancel()
+        debounce = nil
         generation += 1
         guard !query.isEmpty else {
             isSearching = false
@@ -62,6 +64,7 @@ final class HistoryBrowser: ObservableObject {
     }
 
     private func search() {
+        debounce = nil
         generation += 1
         let query = query, items = store.items, current = generation
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in

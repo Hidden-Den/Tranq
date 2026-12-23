@@ -28,14 +28,13 @@ public enum InsertionResult: Equatable {
 struct PasteGate {
     /// Активация приложения перед ⌘V и время, за которое оно забирает текст из буфера.
     static let hold: TimeInterval = 0.4
-    private var busyUntil = Date.distantPast
+    /// Время работы системы, а не часы: перевод часов не должен задерживать вставку.
+    private var busyUntil: TimeInterval = 0
 
-    /// Сколько ждать. Ноль — место занято за вызвавшим.
-    mutating func enter(now: Date = Date()) -> TimeInterval {
-        guard now >= busyUntil else { return busyUntil.timeIntervalSince(now) }
-        busyUntil = now.addingTimeInterval(Self.hold)
-        return 0
-    }
+    /// Сколько ждать, пока закончится чужая вставка.
+    func wait(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> TimeInterval { max(0, busyUntil - now) }
+
+    mutating func hold(now: TimeInterval = ProcessInfo.processInfo.systemUptime) { busyUntil = now + Self.hold }
 }
 
 public final class InsertionService {
@@ -87,6 +86,15 @@ public final class InsertionService {
         autoPasteEnabled: Bool,
         completion: @escaping (InsertionResult) -> Void
     ) {
+        // Раньше любой записи в буфер: простое копирование тоже подменило бы текст идущей вставки
+        let wait = gate.wait()
+        guard wait == 0 else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                self.paste(text: text, target: target, autoPasteEnabled: autoPasteEnabled, completion: completion)
+            }
+            return
+        }
+
         guard autoPasteEnabled else {
             copyToPasteboard(text: text, markTransient: false)
             AppLogger.shared.info("Insertion", "Авто-вставка отключена — текст помещён в буфер обмена")
@@ -105,14 +113,6 @@ public final class InsertionService {
             copyToPasteboard(text: text, markTransient: false)
             AppLogger.shared.info("Insertion", "Целевое приложение не определено — текст скопирован в буфер")
             completion(.copied)
-            return
-        }
-
-        let wait = gate.enter()
-        guard wait == 0 else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-                self.paste(text: text, target: target, autoPasteEnabled: autoPasteEnabled, completion: completion)
-            }
             return
         }
 
@@ -142,6 +142,7 @@ public final class InsertionService {
         }
 
         // Подготавливаем буфер обмена
+        gate.hold()
         copyToPasteboard(text: text, markTransient: true)
 
         // Активируем целевое приложение и отправляем чистый Cmd+V
