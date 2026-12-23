@@ -5076,22 +5076,6 @@
         }
       }
     },
-    "Очистка" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cleaning up"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Очистка"
-          }
-        }
-      }
-    },
     "Монохром" : {
       "localizations" : {
         "en" : {

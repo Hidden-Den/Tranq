@@ -25,6 +25,15 @@ enum EditCardMetrics {
 }
 
 enum EditTextStyle {
+    /// Новое: зелёная подложка по размеру букв.
+    static var added: [NSAttributedString.Key: Any] { [EditTextView.fill: NSColor(Color.editAddedFill)] }
+
+    /// Убранное: красное и зачёркнутое, видно в исходном тексте.
+    static var removed: [NSAttributedString.Key: Any] {
+        [.foregroundColor: NSColor(Color.editRemoved), .strikethroughColor: NSColor(Color.editRemoved),
+         .strikethroughStyle: NSUnderlineStyle.single.rawValue]
+    }
+
     static func attributes(isOriginal: Bool) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = EditCardMetrics.lineHeight
@@ -66,10 +75,10 @@ struct EditCardView: View {
             .padding(.trailing, 4)
             .frame(height: EditCardMetrics.headerHeight)
 
-            EditCardText(text: $model.text, original: model.showsOriginal ? model.proposal.selection.text : nil, marks: model.marks)
-                .frame(width: EditCardMetrics.textWidth, height: EditCardMetrics.textHeight(shownText))
-                .padding(.horizontal, EditCardMetrics.textInset.width)
-                .padding(.vertical, EditCardMetrics.textInset.height)
+            EditCardText(model: model)
+                .frame(width: EditCardMetrics.width - EditCardMetrics.padding * 2,
+                       height: EditCardMetrics.textHeight(shownText) + EditCardMetrics.textInset.height * 2)
+                .clipShape(shape(OverlayMetrics.bodyRadius))
                 .background(shape(OverlayMetrics.bodyRadius).fill(Color.uiPanel))
                 .overlay(shape(OverlayMetrics.bodyRadius).strokeBorder(Color.uiHairline, lineWidth: 1))
 
@@ -125,26 +134,91 @@ struct EditCardView: View {
     }
 }
 
-/// Текст с серыми пометками изменённых слов. Правится щелчком или через `Tab`.
+extension Color {
+    static let editAddedFill = dynamic(light: "#CFF3DB", dark: "#14442A")
+    static let editRemoved = dynamic(light: "#C62828", dark: "#F87171")
+}
+
+/// Рисует подложку по размеру букв. Обычный цвет фона заливает строку целиком, и на нескольких строках пометки слипаются.
+final class EditTextView: NSTextView {
+    static let fill = NSAttributedString.Key("tranq.editFill")
+
+    static func make() -> EditTextView {
+        // Рисование подложки держится на NSLayoutManager, поэтому TextKit 1 выбран явно
+        let storage = NSTextStorage(), manager = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+        storage.addLayoutManager(manager)
+        manager.addTextContainer(container)
+        container.widthTracksTextView = true
+        let view = EditTextView(frame: .zero, textContainer: container)
+        view.isVerticallyResizable = true
+        view.autoresizingMask = [.width]
+        view.maxSize = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        return view
+    }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        guard let storage = textStorage, let manager = layoutManager, let container = textContainer else { return }
+        storage.enumerateAttribute(Self.fill, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let color = value as? NSColor else { return }
+            let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            manager.enumerateLineFragments(forGlyphRange: glyphs) { _, _, _, line, _ in
+                let part = NSIntersectionRange(glyphs, line)
+                guard part.length > 0 else { return }
+                let box = manager.boundingRect(forGlyphRange: part, in: container)
+                let font = storage.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont ?? .systemFont(ofSize: 14)
+                let baseline = manager.lineFragmentRect(forGlyphAt: part.location, effectiveRange: nil).minY + manager.location(forGlyphAt: part.location).y
+                let pill = CGRect(x: box.minX - 2, y: baseline - font.ascender + 0.5, width: box.width + 4, height: font.ascender - font.descender)
+                    .offsetBy(dx: self.textContainerOrigin.x, dy: self.textContainerOrigin.y)
+                color.setFill()
+                NSBezierPath(roundedRect: pill, xRadius: 4, yRadius: 4).fill()
+            }
+        }
+    }
+}
+
+/// Полоса прокрутки всегда поверх текста. С мышью macOS показывает постоянную полосу: она забирает ширину,
+/// текст переносится на лишнюю строку и перестаёт помещаться в рассчитанную высоту.
+final class EditScrollView: NSScrollView {
+    /// Новый текст показывается с начала, но только когда размеры уже известны.
+    var opensAtTop = false { didSet { if opensAtTop { needsLayout = true } } }
+
+    override var scrollerStyle: NSScroller.Style {
+        get { .overlay }
+        set { super.scrollerStyle = .overlay }
+    }
+
+    override func layout() {
+        super.layout()
+        guard opensAtTop, bounds.height > 0 else { return }
+        opensAtTop = false
+        contentView.scroll(to: .zero)
+        reflectScrolledClipView(contentView)
+        if let documentView, documentView.frame.height > bounds.height { flashScrollers() }
+    }
+}
+
+/// Текст результата с цветными правками. Правится щелчком или через `Tab`.
 struct EditCardText: NSViewRepresentable {
-    @Binding var text: String
-    /// Исходный текст: показывается вместо нового и не правится.
-    let original: String?
-    let marks: [NSRange]
+    @ObservedObject var model: EditCardModel
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
+        let scrollView = EditScrollView()
+        scrollView.scrollerStyle = .overlay
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
-        guard let view = scrollView.documentView as? NSTextView else { return scrollView }
+        let view = EditTextView.make()
+        scrollView.documentView = view
         view.delegate = context.coordinator
         view.drawsBackground = false
         view.isRichText = false
         view.allowsUndo = true
-        view.textContainerInset = .zero
+        // Отступ прокручивается вместе с текстом: длинный текст доходит до края подложки, и видно, что он продолжается
+        view.textContainerInset = EditCardMetrics.textInset
         view.textContainer?.lineFragmentPadding = 0
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
@@ -154,27 +228,29 @@ struct EditCardText: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        guard let view = scrollView.documentView as? NSTextView, let storage = view.textStorage else { return }
-        context.coordinator.text = $text
-        let attributes = EditTextStyle.attributes(isOriginal: original != nil)
-        let shown = original ?? text
-        view.isEditable = original == nil
-        view.typingAttributes = attributes
-        // Во время набора с клавиатуры текст в поле уже новый: замена сбросила бы курсор и отмену
-        if view.string != shown {
-            view.undoManager?.removeAllActions(withTarget: storage)
-            storage.setAttributedString(NSAttributedString(string: shown, attributes: attributes))
-        }
+        guard let view = scrollView.documentView as? EditTextView, let storage = view.textStorage else { return }
+        context.coordinator.text = $model.text
+        let isOriginal = model.showsOriginal
+        let plain = EditTextStyle.attributes(isOriginal: isOriginal)
+        view.isEditable = !isOriginal
+        view.typingAttributes = plain
         guard !view.hasMarkedText() else { return }
-        let whole = NSRange(location: 0, length: storage.length)
+
+        let shown = isOriginal ? model.proposal.selection.text : model.text
+        // Во время набора текст в поле уже новый: замена сбросила бы курсор и отмену
+        let isReplaced = view.string != shown
+        if isReplaced {
+            view.undoManager?.removeAllActions(withTarget: storage)
+            storage.setAttributedString(NSAttributedString(string: shown, attributes: plain))
+        }
         storage.beginEditing()
-        storage.setAttributes(attributes, range: whole)
-        if original == nil {
-            for mark in marks where NSMaxRange(mark) <= whole.length {
-                storage.addAttribute(.backgroundColor, value: NSColor(Color.uiSelection), range: mark)
-            }
+        storage.setAttributes(plain, range: NSRange(location: 0, length: storage.length))
+        for range in isOriginal ? model.removedMarks : model.marks where NSMaxRange(range) <= storage.length {
+            storage.addAttributes(isOriginal ? EditTextStyle.removed : EditTextStyle.added, range: range)
         }
         storage.endEditing()
+        if isReplaced { (scrollView as? EditScrollView)?.opensAtTop = true }
+        view.needsDisplay = true
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {

@@ -22,6 +22,8 @@ enum EditOutcome: Equatable {
 final class EditCardModel: ObservableObject {
     let proposal: EditProposal
     @Published var text: String { didSet { if text != oldValue, text != proposal.result { marks = [] } } }
+    /// Убранное из исходного текста.
+    let removedMarks: [NSRange]
     @Published private(set) var marks: [NSRange]
     @Published var showsOriginal = false
     /// Вставить не удалось: вместо замены предлагается копирование.
@@ -41,6 +43,7 @@ final class EditCardModel: ObservableObject {
         self.replace = replace
         self.onClose = onClose
         text = proposal.result
+        removedMarks = EditDiff.removedRanges(from: proposal.selection.text, to: proposal.result)
         marks = EditDiff.changedRanges(from: proposal.selection.text, to: proposal.result)
     }
 

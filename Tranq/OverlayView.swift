@@ -65,7 +65,7 @@ struct OverlayView: View {
         case .recognizing:
             ProcessingRow(text: String(localized: "Overlay.Recognizing"), reduceMotion: reduceMotion)
         case .cleaning:
-            ProcessingRow(text: String(localized: "Очистка"), reduceMotion: reduceMotion)
+            ProcessingRow(text: String(localized: "Обработка"), reduceMotion: reduceMotion)
         case .editing:
             ProcessingRow(text: String(localized: "Правка"), reduceMotion: reduceMotion)
         case .result(let result):

@@ -83,7 +83,7 @@ final class EditCardPresenter {
         model = nil
     }
 
-    private func makePanel(_ model: EditCardModel) -> EditCardPanel {
+    func makePanel(_ model: EditCardModel) -> EditCardPanel {
         let panel = EditCardPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear

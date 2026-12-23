@@ -63,10 +63,16 @@ struct SelectionEditorTests {
     }
 
     @Test func onlyChangedWordsAreMarked() {
-        #expect(marked("скинь пожалуста отчет до пятницы вечером", "скинь пожалуйста отчёт до пятницы вечером") == ["пожалуйста", "отчёт"])
+        #expect(marked("скинь пожалуста отчет до пятницы вечером", "скинь пожалуйста отчёт до пятницы вечером") == ["пожалуйста отчёт"])
+        #expect(marked("раз два три", "раз, два три") == [","])
         #expect(marked("раз два три", "раз два три").isEmpty)
         #expect(marked("раз два три", "раз три").isEmpty)
         #expect(marked("раз 👍🏽 два три", "раз 👍🏽 два пять") == ["пять"])
+    }
+
+    @Test func removedWordsAreFoundInSource() {
+        let removed = EditDiff.removedRanges(from: "ну вот раз два", to: "раз два").map { ("ну вот раз два" as NSString).substring(with: $0) }
+        #expect(removed == ["ну вот"])
     }
 
     @Test func rewrittenTextHasNoMarks() {
