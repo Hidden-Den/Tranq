@@ -141,6 +141,36 @@ struct DictationSettingsSection: View {
                             .labelsHidden()
                             .toggleStyle(SwitchToggleStyle(tint: Color.uiSuccess))
                     }
+
+                    Divider().background(Color.uiHairline)
+
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Цвет подсветки")
+                                .font(.ui(.body, weight: .medium))
+                                .foregroundColor(.uiInk)
+                            Text(preferences.highlightColor.title)
+                                .font(.ui(.caption))
+                                .foregroundColor(.uiMidGray)
+                        }
+                        Spacer()
+                        HighlightColorPicker(selection: $preferences.highlightColor)
+                    }
+                    .disabled(!preferences.windowHighlightEnabled)
+                    .opacity(preferences.windowHighlightEnabled ? 1 : 0.4)
+
+                    Divider().background(Color.uiHairline)
+
+                    HStack {
+                        Text("Положение окна")
+                            .font(.ui(.body, weight: .medium))
+                            .foregroundColor(.uiInk)
+                        Spacer()
+                        UIDropdownPicker(selection: $preferences.overlayPosition, options: [
+                            .init(LocalizedStringKey("Сверху"), value: OverlayPosition.top),
+                            .init(LocalizedStringKey("Снизу"), value: OverlayPosition.bottom)
+                        ], width: 160)
+                    }
                 }
             }
         }

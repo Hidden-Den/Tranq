@@ -23,6 +23,24 @@ final class AppPreferences: ObservableObject {
         defaults.object(forKey: "windowHighlightEnabled") as? Bool ?? true
     }
 
+    @Published var highlightColor: HighlightColor = AppPreferences.highlightColor(in: AppEnvironment.defaults) {
+        didSet { AppEnvironment.defaults.set(highlightColor.rawValue, forKey: "windowHighlightColor") }
+    }
+
+    /// Значения нет или оно незнакомо — «Лёд».
+    static func highlightColor(in defaults: UserDefaults) -> HighlightColor {
+        defaults.string(forKey: "windowHighlightColor").flatMap(HighlightColor.init) ?? .ice
+    }
+
+    @Published var overlayPosition: OverlayPosition = AppPreferences.overlayPosition(in: AppEnvironment.defaults) {
+        didSet { AppEnvironment.defaults.set(overlayPosition.rawValue, forKey: "overlayPosition") }
+    }
+
+    /// Значения нет или оно незнакомо — сверху, как раньше.
+    static func overlayPosition(in defaults: UserDefaults) -> OverlayPosition {
+        defaults.string(forKey: "overlayPosition").flatMap(OverlayPosition.init) ?? .top
+    }
+
     /// Замок истории. Флаг меняет только миграция после успешного включения или выключения.
     @Published var historyLockEnabled: Bool = AppPreferences.historyLockEnabled(in: AppEnvironment.defaults) {
         didSet { AppPreferences.setHistoryLockEnabled(historyLockEnabled, in: AppEnvironment.defaults) }
