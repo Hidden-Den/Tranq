@@ -262,8 +262,8 @@ final class WindowHighlightManager {
 
     /// Окно, в которое сейчас пойдёт текст. Пусто без прав Accessibility и у приложений без окон.
     static func focusedWindowRect() -> CGRect? {
-        guard AXIsProcessTrusted() else { return nil }
-        return accessibilityTarget()?.windowRect
+        guard AXIsProcessTrusted(), let target = accessibilityTarget(), !target.isMinimized else { return nil }
+        return target.windowRect
     }
 
     private static func focusedWindow(pid: pid_t) -> AXUIElement? {

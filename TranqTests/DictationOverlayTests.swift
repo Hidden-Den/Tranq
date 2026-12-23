@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import AVFoundation
+import AppKit
 @testable import Tranq
 
 private final class FakeRecorder: AudioRecording {
@@ -227,6 +228,27 @@ struct DictationOverlayTests {
         rig.jobs[0].finish(.success(output("раз", fallback: .notConfigured)))
         rig.jobs[1].finish(.success(output("два", fallback: .notConfigured)))
         #expect(rig.result?.title == String(localized: "ИИ не настроен"))
+    }
+}
+
+/// Настоящая панель: место меняется посреди появления.
+@Suite(.serialized) @MainActor
+struct OverlayPanelManagerTests {
+    @Test(.enabled(if: !NSScreen.screens.isEmpty)) func relocationDuringAppearanceWins() async throws {
+        let preferences = AppPreferences.shared
+        let before = preferences.overlayPosition
+        defer { preferences.overlayPosition = before }
+        preferences.overlayPosition = .top
+        let manager = OverlayPanelManager.shared
+        manager.show()
+        defer { manager.hide() }
+        try await Task.sleep(for: .milliseconds(60))
+        preferences.overlayPosition = .bottom
+        try await Task.sleep(for: .milliseconds(600))
+        let panel = try #require(NSApp.windows.first { $0.frame.size == OverlayMetrics.panelSize && $0.isVisible })
+        let screen = try #require(NSScreen.screens.first { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.midY)) })
+        #expect(panel.frame.midY < screen.frame.midY)
+        #expect(panel.alphaValue == 1)
     }
 }
 

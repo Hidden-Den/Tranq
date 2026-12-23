@@ -34,15 +34,19 @@ final class OverlayPanelManager: OverlayPresenting {
 
     func show() {
         guard !isShown else {
+            // Новая запись поверх прошлого итога: человек мог перейти на другой экран
+            panel?.appearance = NSApp.effectiveAppearance
+            relocate()
             panel?.orderFrontRegardless()
             return
         }
+        // Экранов может не быть, пока мониторы переключаются: тогда окошко не считается показанным
+        guard let origin = panelOrigin() else { return }
         isShown = true
         generation += 1
         let panel = existingOrNewPanel()
         // Тема могла смениться, пока панель жила скрытой.
         panel.appearance = NSApp.effectiveAppearance
-        guard let origin = panelOrigin() else { return }
 
         let shift = slideOffset()
         panel.alphaValue = 0
@@ -75,8 +79,12 @@ final class OverlayPanelManager: OverlayPresenting {
     }
 
     func relocate() {
-        guard isShown, let panel, let origin = panelOrigin(), panel.frame.origin != origin else { return }
-        panel.setFrameOrigin(origin)
+        guard isShown, let panel, let origin = panelOrigin() else { return }
+        // Через аниматор: прямой сдвиг не отменяет идущее появление, и оно вернуло бы окошко на прежнее место
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().setFrameOrigin(origin)
+        }
     }
 
     func keepFront() {
