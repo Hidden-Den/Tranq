@@ -63,10 +63,12 @@ struct UISegment<Value: Hashable> {
 struct UISegmented<Value: Hashable>: View {
     let segments: [UISegment<Value>]
     @Binding var selection: Value
-    @Namespace private var ns
+    /// Занимать всю ширину, как в окне правила. В строке настроек ширина по тексту.
+    let expands: Bool
 
-    init(selection: Binding<Value>, segments: [UISegment<Value>]) {
+    init(selection: Binding<Value>, expands: Bool = true, segments: [UISegment<Value>]) {
         self._selection = selection
+        self.expands = expands
         self.segments = segments
     }
 
@@ -79,30 +81,22 @@ struct UISegmented<Value: Hashable>: View {
                     selection = s.value
                 } label: {
                     s.text
-                        .font(.ui(.footnote, weight: active ? .semibold : .medium))
-                        .foregroundColor(active ? .uiInk : .uiMidGray)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .background(
-                            ZStack {
-                                if active {
-                                    RoundedRectangle(cornerRadius: UIRadius.md, style: .continuous)
-                                        .fill(Color.uiPaper)
-                                        .matchedGeometryEffect(id: "uiseg", in: ns)
-                                        .shadow(color: .black.opacity(0.06), radius: 2, x: 0, y: 1)
-                                }
-                            }
-                        )
+                        .font(.ui(.body, weight: .medium))
+                        .foregroundColor(active ? .uiInk : .uiMute)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                        .frame(maxWidth: expands ? .infinity : nil, minHeight: 26)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(active ? Color.uiSegment : .clear))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .contentShape(Rectangle())
-                .animation(.spring(response: 0.3, dampingFraction: 0.8), value: active)
+                .accessibilityAddTraits(active ? .isSelected : [])
             }
         }
-        .padding(3)
-        .background(Capsule().fill(Color.uiCanvas))
-        .overlay(Capsule().stroke(Color.uiHairline, lineWidth: 1))
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selection)
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.uiSelection))
+        .fixedSize(horizontal: !expands, vertical: true)
+        .animation(.easeOut(duration: 0.12), value: selection)
     }
 }
 
@@ -330,6 +324,7 @@ struct UIDropdownPicker<Value: Hashable>: View {
     @State private var anchorView: NSView?
     @State private var isOpen = false
     @State private var suppressOpen = false
+    @Environment(\.controlShape) private var shape
 
     private var expands: Bool { width != nil || fullWidth }
     private var selected: UIDropdownOption<Value>? { options.first(where: { $0.value == selection }) }
@@ -364,9 +359,9 @@ struct UIDropdownPicker<Value: Hashable>: View {
         .font(.ui(.body, weight: .medium))
         .foregroundColor(.uiInk)
         .lineLimit(1)
-        .padding(.vertical, 8).padding(.horizontal, 12)
-        .background(Color.uiPaper).cornerRadius(UIRadius.lg)
-        .overlay(RoundedRectangle(cornerRadius: UIRadius.lg).stroke(Color.uiHairline, lineWidth: 1))
+        .padding(.vertical, shape.verticalPadding).padding(.horizontal, 12)
+        .background(Color.uiPaper).cornerRadius(shape.radius)
+        .overlay(RoundedRectangle(cornerRadius: shape.radius).stroke(Color.uiHairline, lineWidth: 1))
     }
 
     private var selectedText: Text { selected?.text ?? Text("") }

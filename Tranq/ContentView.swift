@@ -1,19 +1,5 @@
 import SwiftUI
 import AppKit
-import UniformTypeIdentifiers
-
-enum MainTab: CaseIterable {
-    case vocabulary, rules, history, settings
-
-    var title: String {
-        switch self {
-        case .vocabulary: return String(localized: "Словарь")
-        case .rules: return String(localized: "Правила")
-        case .history: return String(localized: "История")
-        case .settings: return String(localized: "Настройки")
-        }
-    }
-}
 
 /// Наименьший размер главного окна. Одно значение на окно и на содержимое:
 /// раньше они расходились, и окно упиралось в больший из двух пределов.
@@ -22,69 +8,55 @@ enum WindowMetrics {
     static let minHeight: CGFloat = 560
 }
 
-struct DateFormattingHelper {
-    private static let inputFormatter: DateFormatter = { let df = DateFormatter(); df.dateFormat = "dd.MM.yyyy"; return df }()
-    private static let outputFormatter: DateFormatter = { let df = DateFormatter(); df.locale = Locale.current; df.dateFormat = "d MMMM yyyy"; return df }()
-    static func formatRussianDate(_ dateStr: String) -> (date: String, time: String) {
-        let parts = dateStr.components(separatedBy: ", ")
-        let datePart = parts.first ?? dateStr; let timePart = parts.count > 1 ? parts[1] : ""
-        if let dateObj = inputFormatter.date(from: datePart) { return (outputFormatter.string(from: dateObj), timePart) }
-        return (datePart, timePart)
-    }
-}
-
 struct ContentView: View {
-    @ObservedObject var audioCapture = AudioCapture.shared
-    @ObservedObject var historyStore = HistoryStore.shared
-    @ObservedObject var playback = PlaybackController.shared
     @ObservedObject var preferences = AppPreferences.shared
     @ObservedObject var permissions = PermissionManager.shared
     @ObservedObject var updates = UpdateService.shared
     @ObservedObject var historyLock = HistoryLockCoordinator.shared
-    
-    @AppStorage("isSidebarVisible") private var isSidebarVisible: Bool = true
-    @AppStorage("sidebarWidth") private var sidebarWidth: Double = 260
-    /// Выбранный раздел настроек. Ключ общий с `SettingsSection.restore`.
-    @AppStorage(SettingsSection.storageKey) private var settingsSectionRaw: String = SettingsSection.dictation.rawValue
+    @StateObject private var browser: HistoryBrowser
 
-    private var selectedSettingsSection: SettingsSection {
-        SettingsSection.from(raw: settingsSectionRaw)
+    @AppStorage("isSidebarVisible") private var isSidebarVisible: Bool = true
+    @AppStorage("sidebarWidth") private var storedSidebarWidth: Double = Self.sidebarDefaultWidth
+    /// Открытый раздел. Значение прежних версий переводит `AppSection.from`.
+    @AppStorage(AppSection.storageKey) private var sectionRaw: String = AppSection.history.rawValue
+
+    private var section: AppSection { AppSection.from(raw: sectionRaw) }
+
+    @MainActor init(browser: @autoclosure @escaping @MainActor () -> HistoryBrowser = HistoryBrowser(store: .shared)) {
+        _browser = StateObject(wrappedValue: browser())
     }
 
-    /// Границы ширины списка: уже — обрезает даты, шире — душит содержимое.
-    static let sidebarMinWidth: Double = 220
-    static let sidebarMaxWidth: Double = 420
+    /// Границы ширины меню. До 3.10 в нём лежал список записей, и сохранённая ширина бывает больше.
+    static let sidebarDefaultWidth: Double = 208
+    static let sidebarMinWidth: Double = 184
+    static let sidebarMaxWidth: Double = 240
+
+    static func clampedSidebarWidth(_ width: Double) -> Double {
+        min(sidebarMaxWidth, max(sidebarMinWidth, width))
+    }
+
+    private var sidebarWidth: Double { Self.clampedSidebarWidth(storedSidebarWidth) }
 
     @State private var dragStartSidebarWidth: Double?
     @State private var isOverSidebarEdge = false
     /// Высота курсора над границей в координатах подложки: отсюда расходится подсветка.
     @State private var edgeGlowY: CGFloat = 0
-    
-    @State private var currentTab: MainTab = .history
-    @State private var selectedItemId: UUID?
+
     @State private var showOnboarding = false
-    
-    @State private var searchText = ""
-    @State private var filteredResults: [TranscriptionItem] = []
-    @State private var searchDebounce: DispatchWorkItem?
-    @State private var isSearching = false
-    @State private var itemToDelete: UUID?
-    @State private var showingDeleteAlert = false
-    
     @State private var showAboutSheet = false
 
-    private var currentTabTitle: String { currentTab.title }
-    
     private func toggleSidebar() {
         withAnimation(.timingCurve(0.16, 1.0, 0.3, 1.0, duration: 0.52)) {
             isSidebarVisible.toggle()
         }
     }
-    
-    private var displayedHistory: [TranscriptionItem] {
-        searchText.isEmpty ? historyStore.items : filteredResults
+
+    private func open(_ section: AppSection) {
+        // Повторное нажатие на «Историю» возвращает к пустому экрану с кнопкой диктовки
+        if section == .history, self.section == .history { browser.selectedID = nil }
+        sectionRaw = section.rawValue
     }
-    
+
     var body: some View {
         ZStack {
             if !permissions.onboardingCompleted {
@@ -105,11 +77,10 @@ struct ContentView: View {
                 lockState: historyLock.state
             ), let newId = notification.object as? UUID {
                 withAnimation {
-                    self.currentTab = .history
-                    self.searchText = ""
-                    self.selectedItemId = newId
+                    sectionRaw = AppSection.history.rawValue
+                    browser.query = ""
+                    browser.select(newId)
                 }
-                historyStore.markAsRead(id: newId)
             }
         }
         .sheet(isPresented: $showAboutSheet) {
@@ -123,22 +94,14 @@ struct ContentView: View {
             permissions.refreshPermissions()
             UpdateService.shared.checkUpdates()
         }
-        .onChange(of: searchText) { newValue in
-            scheduleSearch(newValue)
-        }
-        // Запирание сбрасывает поиск и выбор: расшифрованного на экране не остаётся
         .onChange(of: historyLock.state) { state in
-            guard state.hidesHistory else { return }
-            searchDebounce?.cancel()
-            searchText = ""
-            filteredResults = []
-            isSearching = false
-            selectedItemId = nil
+            if state.hidesHistory { browser.reset() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("OpenSettingsTab"))) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .openAppSection)) { notification in
+            guard let section = notification.object as? AppSection else { return }
             // Со свёрнутым меню список разделов недоступен, поэтому раскрываем его вместе с переходом
             isSidebarVisible = true
-            currentTab = .settings
+            sectionRaw = section.rawValue
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("ToggleSidebar"))) { _ in
             toggleSidebar()
@@ -146,41 +109,6 @@ struct ContentView: View {
         .background(WindowAccessor())
     }
 
-    private func scheduleSearch(_ query: String) {
-        searchDebounce?.cancel()
-        if query.isEmpty {
-            withAnimation(.easeOut(duration: 0.16)) {
-                isSearching = false
-                filteredResults = []
-            }
-            return
-        }
-        withAnimation(.easeOut(duration: 0.16)) {
-            isSearching = true
-        }
-        let item = DispatchWorkItem {
-            self.performSearch(query)
-        }
-        searchDebounce = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: item)
-    }
-
-    private func performSearch(_ query: String) {
-        let history = historyStore.items
-        DispatchQueue.global(qos: .userInitiated).async {
-            let results = history.filter {
-                $0.text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-            }
-            DispatchQueue.main.async {
-                guard self.searchText == query else { return }
-                withAnimation(.easeOut(duration: 0.18)) {
-                    self.filteredResults = results
-                    self.isSearching = false
-                }
-            }
-        }
-    }
-    
     var mainInterface: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
@@ -200,10 +128,10 @@ struct ContentView: View {
                 .padding([.trailing, .bottom], Self.panelInset)
         }
         .coordinateSpace(name: Self.mainAreaSpace)
-        // Заголовок раздела показывается только при скрытом меню, чтобы не дублировать
+        // У «Истории» своего заголовка нет: при скрытом меню название раздела встаёт рядом со светофором
         .overlay(alignment: .topLeading) {
-            if !isSidebarVisible {
-                Text(currentTabTitle)
+            if !isSidebarVisible && section == .history {
+                Text(section.title)
                     .font(.ui(.body, weight: .semibold))
                     .foregroundColor(.uiInk)
                     .frame(height: Self.titleBarHeight)
@@ -228,11 +156,10 @@ struct ContentView: View {
     private var contentPanel: some View {
         let shape = RoundedRectangle(cornerRadius: Self.panelRadius, style: .continuous)
         return Group {
-            switch currentTab {
-            case .vocabulary: DictionaryView()
-            case .rules: RulesView()
-            case .history: historyDetailView
-            case .settings: SettingsView(section: selectedSettingsSection)
+            switch section {
+            case .history: HistoryView(browser: browser)
+            case .dictionary: DictionaryView()
+            default: SettingsView(section: section)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -267,34 +194,27 @@ struct ContentView: View {
     }
 
     private var sidebarColumn: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
             sidebarHeader
-            VStack(spacing: 4) {
-                SidebarTabButton(title: "Словарь", icon: "character.book.closed.fill", isActive: currentTab == .vocabulary) {
-                    currentTab = .vocabulary
-                    searchText = ""
+            // В наименьшем окне со строками внизу разделы могут не поместиться: тогда список прокручивается
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(AppSectionGroup.allCases) { group in
+                        if let title = group.title {
+                            Text(title)
+                                .font(.ui(.caption, weight: .semibold))
+                                .foregroundColor(.uiMute)
+                                .padding(.horizontal, 10)
+                                .padding(.top, 12)
+                                .padding(.bottom, 2)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        ForEach(group.sections) { item in
+                            SidebarTabButton(title: item.title, icon: item.icon, isActive: item == section) { open(item) }
+                        }
+                    }
                 }
-                SidebarTabButton(title: "Правила", icon: "slider.horizontal.3", isActive: currentTab == .rules) {
-                    currentTab = .rules
-                    searchText = ""
-                }
-                SidebarTabButton(title: "История", icon: "clock.fill", isActive: currentTab == .history) {
-                    currentTab = .history
-                    selectedItemId = nil
-                }
-                SidebarTabButton(title: "Настройки", icon: "gearshape.fill", isActive: currentTab == .settings) {
-                    currentTab = .settings
-                    searchText = ""
-                }
-            }
-            .padding(.horizontal, 8)
-            
-            if currentTab == .history && !historyLock.state.hidesHistory {
-                historySearchAndList
-            } else if currentTab == .settings {
-                settingsSectionList
-            } else {
-                Spacer()
+                .padding(.horizontal, 8)
             }
             sidebarFooter
         }
@@ -336,7 +256,7 @@ struct ContentView: View {
                     .onChanged { value in
                         let start = dragStartSidebarWidth ?? sidebarWidth
                         if dragStartSidebarWidth == nil { dragStartSidebarWidth = start }
-                        sidebarWidth = min(Self.sidebarMaxWidth, max(Self.sidebarMinWidth, start + value.translation.width))
+                        storedSidebarWidth = Self.clampedSidebarWidth(start + value.translation.width)
                         edgeGlowY = value.location.y - Self.panelInset
                     }
                     .onEnded { _ in dragStartSidebarWidth = nil }
@@ -352,66 +272,7 @@ struct ContentView: View {
                 .foregroundColor(.uiInk)
                 .padding(.bottom, 2)
             Spacer()
-        }.padding(.horizontal, 16)
-    }
-    
-    /// Шесть разделов настроек под кнопками вкладок, там же, где для истории список записей.
-    private var settingsSectionList: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Divider().background(Color.uiHairline).padding(.horizontal, 12).padding(.bottom, 6)
-            ForEach(SettingsSection.allCases) { section in
-                SidebarTabButton(title: LocalizedStringKey(section.title), icon: section.icon, isActive: section == selectedSettingsSection) {
-                    settingsSectionRaw = section.rawValue
-                }
-            }
-            Spacer()
-        }
-        .padding(.horizontal, 8)
-    }
-
-    private var historySearchAndList: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                HStack {
-                    if isSearching {
-                        ProgressView().controlSize(.small)
-                            .transition(.scale(scale: 0.7).combined(with: .opacity))
-                    } else {
-                        Image(systemName: "magnifyingglass").foregroundColor(.uiMidGray)
-                            .transition(.scale(scale: 0.7).combined(with: .opacity))
-                    }
-                    TextField("Поиск...", text: $searchText).textFieldStyle(PlainTextFieldStyle()).font(.ui(.body)).foregroundColor(.uiInk)
-                    if !searchText.isEmpty { Button(action: { searchText = "" }) { Image(systemName: "xmark.circle.fill").foregroundColor(.uiMidGray) }.buttonStyle(.plain) }
-                }
-                .padding(8).background(Color.uiPaper).cornerRadius(UIRadius.sm).overlay(RoundedRectangle(cornerRadius: UIRadius.sm).stroke(Color.uiHairline, lineWidth: 1))
-            }.padding(.horizontal, 12).padding(.bottom, 8)
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    switch HistoryListContent.resolve(isReading: historyStore.isReadingNotes, isSearching: isSearching,
-                                                      isEmpty: displayedHistory.isEmpty, hasQuery: !searchText.isEmpty) {
-                    case .loading:
-                        ForEach(0..<4, id: \.self) { _ in
-                            HistorySkeletonCard()
-                        }
-                    case .empty:
-                        Text("История пуста").font(.ui(.body)).foregroundColor(.uiMidGray).padding(.vertical, 20)
-                    case .nothingFound:
-                        Text("Ничего не найдено").font(.ui(.body)).foregroundColor(.uiMidGray).padding(.vertical, 20)
-                    case .notes:
-                        ForEach(displayedHistory) { item in
-                            Button {
-                                selectedItemId = item.id
-                                historyStore.markAsRead(id: item.id) // Гасим точку при клике руками
-                            } label: {
-                                HistoryCard(item: item, isSelected: selectedItemId == item.id)
-                            }
-                            .buttonStyle(TactileButtonStyle())
-                        }
-                    }
-                }.padding(.horizontal, 8)
-            }
-        }
-        .animation(.easeOut(duration: 0.18), value: isSearching)
+        }.padding(.horizontal, 18)
     }
     
     private var sidebarFooter: some View {
@@ -437,141 +298,24 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .help(Text("Открыть настройки macOS"))
             }
-        }.padding(.horizontal, 16).padding(.bottom, 16)
+        }.padding(.horizontal, 18).padding(.bottom, 14)
     }
 
-    /// Что мешает диктовке прямо сейчас. Пусто, когда всё в порядке:
-    /// постоянная надпись «готов» ничего не сообщает и только занимает место.
     private var permissionIssue: PermissionIssue? {
-        if !permissions.isMicGranted { return .microphone }
-        if preferences.autoPasteEnabled && !permissions.isAccessibilityGranted { return .accessibility }
-        return nil
-    }
-
-    /// Нехватка доступа, которую можно починить одним нажатием.
-    enum PermissionIssue {
-        case microphone
-        case accessibility
-
-        var title: LocalizedStringKey {
-            switch self {
-            case .microphone: return "Нет доступа к микрофону"
-            case .accessibility: return "Нет универсального доступа"
-            }
-        }
-
-        func resolve() {
-            switch self {
-            case .microphone: PermissionManager.shared.resolveMicPermission()
-            case .accessibility: PermissionManager.shared.requestAccessibilityPermission()
-            }
-        }
-    }
-    
-    var historyDetailView: some View {
-        ZStack {
-            VStack {
-                if historyLock.state.hidesHistory {
-                    HistoryLockedView(
-                        state: historyLock.state,
-                        keyExists: historyLock.state == .keyUnavailable && historyLock.key.exists,
-                        eraseFailed: historyLock.lastEraseFailed,
-                        onUnlock: { Task { await historyLock.unlock() } },
-                        onErase: { historyLock.eraseHistory() }
-                    )
-                } else if let selected = historyStore.items.first(where: { $0.id == selectedItemId }) {
-                    HistoryNoteView(item: selected) {
-                        itemToDelete = selected.id
-                        showingDeleteAlert = true
-                    }
-                    .id(HistoryNoteView.identity(of: selected))
-                } else {
-                    emptyHistoryCard
-                }
-            }
-            .padding(.horizontal, 32)
-            .padding(.vertical, 24)
-        }
-        .onChange(of: selectedItemId) { _ in playback.stopSyncedPlayback() }
-        .onChange(of: currentTab) { _ in playback.stopSyncedPlayback() }
-        .alert("Удалить запись?", isPresented: $showingDeleteAlert) {
-            Button("Отмена", role: .cancel) { }
-            Button("Удалить", role: .destructive) {
-                if let id = itemToDelete, let idx = historyStore.items.firstIndex(where: { $0.id == id }) {
-                    SoundEffect.playDelete()
-                    playback.stopSyncedPlayback()
-                    historyStore.deleteItem(at: idx)
-                    if selectedItemId == id { selectedItemId = nil }
-                }
-            }
-        } message: { Text("Это действие нельзя отменить.") }
-    }
-
-    /// Пустое состояние лежит прямо на подложке, без своей карточки.
-    private var emptyHistoryCard: some View {
-            VStack(spacing: 24) {
-                VStack(spacing: 6) {
-                    HStack(spacing: 8) {
-                        Text("Tranq")
-                            .font(.brand(30))
-                            .foregroundColor(.uiInk)
-                    }
-                    Text("Чистый текст голосом в любом приложении")
-                        .font(.ui(.body))
-                        .foregroundColor(.uiMidGray)
-                        .multilineTextAlignment(.center)
-                }
-                HeroActionRow(
-                    icon: "mic.fill",
-                    badge: NativeHotKeyManager.shared.displayName(),
-                    title: "Надиктовать",
-                    subtitle: "Текст сразу появится под курсором"
-                ) {
-                    audioCapture.toggleRecording()
-                }
-                .frame(maxWidth: 520)
-            }.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
+        PermissionIssue.current(isMicGranted: permissions.isMicGranted,
+                                isAccessibilityGranted: permissions.isAccessibilityGranted,
+                                autoPaste: preferences.autoPasteEnabled)
     }
 }
 
 // MARK: - ВСПОМОГАТЕЛЬНЫЕ КОМПОНЕНТЫ
 
-struct HeroActionRow: View {
-    let icon: String
-    let badge: String
-    let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: UIRadius.md, style: .continuous).fill(Color.uiCanvas)
-                        .frame(width: 40, height: 40)
-                    Image(systemName: icon).font(.ui(.headline, weight: .semibold)).foregroundColor(.uiInk)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.ui(.callout, weight: .semibold)).foregroundColor(.uiInk)
-                    Text(subtitle).font(.ui(.footnote)).foregroundColor(.uiMidGray).lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                Text(badge).font(.ui(.micro, weight: .semibold)).tracking(0.5).foregroundColor(.uiMidGray)
-                Image(systemName: "chevron.right").font(.ui(.micro, weight: .bold)).foregroundColor(.uiMidGray)
-            }
-            .padding(14)
-            .background(Color.uiSidebar)
-            .cornerRadius(UIRadius.lg)
-            .overlay(RoundedRectangle(cornerRadius: UIRadius.lg).stroke(Color.uiHairline, lineWidth: 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(TactileButtonStyle())
-    }
-}
-
 struct CopyFeedbackButton: View {
     let textToCopy: String
+    /// Без подписи, когда на неё нет места.
+    var isIconOnly = false
     @State private var isCopied = false
+    @Environment(\.controlShape) private var shape
     var body: some View {
         Button(action: {
             NSPasteboard.general.clearContents()
@@ -582,101 +326,48 @@ struct CopyFeedbackButton: View {
         }) {
             HStack(spacing: 6) {
                 Image(systemName: isCopied ? "checkmark" : "doc.on.doc").font(.ui(.caption, weight: .medium))
-                Text(isCopied ? LocalizedStringKey("Готово!") : LocalizedStringKey("Скопировать"))
+                if !isIconOnly { Text(isCopied ? LocalizedStringKey("Готово!") : LocalizedStringKey("Скопировать")) }
             }
             .lineLimit(1)
             .font(.ui(.body, weight: .medium))
             .foregroundColor(isCopied ? Color.uiSuccess : .uiInk)
-            .padding(.vertical, 8).padding(.horizontal, 14)
-            .background(Color.uiPaper).cornerRadius(UIRadius.lg)
-            .overlay(RoundedRectangle(cornerRadius: UIRadius.lg).stroke(isCopied ? Color.uiSuccess.opacity(0.5) : Color.uiHairline, lineWidth: 1))
+            .frame(minHeight: 16)
+            .padding(.vertical, shape.verticalPadding).padding(.horizontal, isIconOnly ? 9 : 12)
+            .background(Color.uiPaper).cornerRadius(shape.radius)
+            .overlay(RoundedRectangle(cornerRadius: shape.radius).stroke(isCopied ? Color.uiSuccess.opacity(0.5) : Color.uiHairline, lineWidth: 1))
         }
         .buttonStyle(TactileButtonStyle())
+        .accessibilityLabel(Text("Скопировать"))
         .fixedSize(horizontal: true, vertical: false)
     }
 }
 
 struct SidebarTabButton: View {
-    let title: LocalizedStringKey
+    let title: String
     let icon: String
     let isActive: Bool
     let action: () -> Void
-    
+
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) { Image(systemName: icon).font(.ui(.body)).frame(width: 20); Text(title).font(.ui(.body, weight: .medium)); Spacer() }
-            .foregroundColor(.uiInk).padding(.vertical, 8).padding(.horizontal, 12)
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.ui(.body)).frame(width: 18)
+                Text(title).font(.ui(.body, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundColor(.uiInk)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
             // Выбранный пункт отмечен мягкой плашкой, как у Linear, а не залитой инверсией
-            .background(isActive ? Color.uiSelection : Color.clear).cornerRadius(UIRadius.md).contentShape(Rectangle())
+            .background(RoundedRectangle(cornerRadius: UIRadius.sm, style: .continuous).fill(isActive ? Color.uiSelection : .clear))
+            .contentShape(Rectangle())
         }
         .buttonStyle(TactileButtonStyle())
-    }
-}
-// СИСТЕМНАЯ КАРТОЧКА С СИНЕЙ ТОЧКОЙ
-// СКЕЛЕТОН КАРТОЧКИ ПРИ ПОИСКЕ
-struct HistorySkeletonCard: View {
-    private var bar: Color { Color.uiMidGray.opacity(0.16) }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            Circle().fill(Color.blue.opacity(0.4)).frame(width: 6, height: 6).padding(.top, 5)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: UIRadius.xs).fill(bar).frame(width: 56, height: 8)
-                    RoundedRectangle(cornerRadius: UIRadius.xs).fill(bar).frame(width: 30, height: 8)
-                    Spacer()
-                    RoundedRectangle(cornerRadius: UIRadius.xs).fill(bar).frame(width: 40, height: 8)
-                }
-                RoundedRectangle(cornerRadius: UIRadius.xs).fill(bar).frame(height: 9)
-                RoundedRectangle(cornerRadius: UIRadius.xs).fill(bar).frame(width: 180, height: 9)
-            }
-            .shimmer()
-        }
-        .padding(12)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
 
-/// Что показывает список истории.
-enum HistoryListContent: Equatable {
-    case loading, empty, nothingFound, notes
-
-    /// Пока после разблокировки читаются конверты, список пуст, но история не пустая.
-    static func resolve(isReading: Bool, isSearching: Bool, isEmpty: Bool, hasQuery: Bool) -> HistoryListContent {
-        if isReading || isSearching { return .loading }
-        guard isEmpty else { return .notes }
-        return hasQuery ? .nothingFound : .empty
-    }
-}
-
-struct HistoryCard: View {
-    let item: TranscriptionItem
-    let isSelected: Bool
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                // СИНЯЯ ТОЧКА НЕПРОЧИТАННОГО!
-                if item.isUnread == true {
-                    Circle()
-                        .fill(Color.blue)
-                        .frame(width: 6, height: 6)
-                }
-                
-                let formatted = DateFormattingHelper.formatRussianDate(item.date)
-                Text(formatted.date).font(.ui(.footnote, weight: .semibold)).foregroundColor(isSelected ? .uiInk : .uiInkSoft)
-                if !formatted.time.isEmpty { Text(formatted.time).font(.ui(.micro)).foregroundColor(isSelected ? .uiMidGray : .uiMidGray.opacity(0.8)) }
-                Spacer()
-                Text(item.duration).font(.ui(.micro)).foregroundColor(.uiMidGray)
-            }
-            if item.isUnrecognized {
-                Text("Речь не распознана").font(.ui(.body)).foregroundColor(.uiMidGray).lineLimit(2)
-            } else {
-                Text(item.text).font(.ui(.body)).foregroundColor(isSelected ? .uiInk : .uiInkSoft).lineLimit(2)
-            }
-        }
-        .padding(12).background(isSelected ? Color.uiPaper : Color.clear).cornerRadius(UIRadius.md)
-        .overlay(RoundedRectangle(cornerRadius: UIRadius.md).stroke(isSelected ? Color.uiHairline : Color.clear, lineWidth: 1))
-        .shadow(color: isSelected ? Color.black.opacity(0.04) : Color.clear, radius: 4, x: 0, y: 2)
-        .contentShape(Rectangle())
-    }
+extension Notification.Name {
+    /// Открыть раздел окна, `object` — `AppSection`.
+    static let openAppSection = Notification.Name("OpenAppSection")
 }

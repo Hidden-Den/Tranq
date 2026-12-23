@@ -56,6 +56,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         hotKey.register()
+        // Доступы меняют в системных настройках, пока Tranq в фоне: меню должно видеть нынешнее состояние
+        NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { _ in
+            PermissionManager.shared.refreshPermissions()
+        }
 
         // Словарь создаётся на главном потоке при запуске: загрузка и сборка индекса
         // успевают до первой диктовки, а не выполняются на очереди конвейера посреди неё
@@ -126,8 +130,6 @@ struct TranqApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @ObservedObject var audioCapture = AudioCapture.shared
     @ObservedObject var theme = ThemeSettings.shared
-    @ObservedObject var hotKeySettings = HotKeySettings.shared
-    @ObservedObject var preferences = AppPreferences.shared
 
     init() {
         BrandFonts.registerAll()
@@ -170,7 +172,7 @@ struct TranqApp: App {
             CommandGroup(replacing: .appSettings) {
                 Button("Настройки…") {
                     MainWindowController.shared.showMainWindow {
-                        NotificationCenter.default.post(name: NSNotification.Name("OpenSettingsTab"), object: nil)
+                        NotificationCenter.default.post(name: .openAppSection, object: AppSection.recording)
                     }
                 }
                 .keyboardShortcut(",", modifiers: .command)
@@ -187,35 +189,7 @@ struct TranqApp: App {
         .defaultSize(width: 990, height: 710)
         
         MenuBarExtra {
-            Picker("Режим", selection: $hotKeySettings.mode) {
-                ForEach(HotKeyMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-
-            Divider()
-
-            Toggle("Звуки", isOn: $preferences.soundEnabled)
-
-            Divider()
-
-            Button("Развернуть Tranq") {
-                MainWindowController.shared.showMainWindow()
-            }
-            
-            Button("Настройки…") {
-                MainWindowController.shared.showMainWindow {
-                    NotificationCenter.default.post(name: NSNotification.Name("OpenSettingsTab"), object: nil)
-                }
-            }
-            
-            Divider()
-            
-            Button("Завершить") {
-                NSApplication.shared.terminate(nil)
-            }
+            MenuBarMenu()
         } label: {
             MenuBarLabel(isRecording: audioCapture.isRecording)
         }

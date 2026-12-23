@@ -44,9 +44,20 @@ final class AppPreferences: ObservableObject {
     /// Модификатор правки выделенного. Сочетание Carbon регистрируется заново сразу.
     @Published var editModifier: EditModifier = AppPreferences.editModifier(in: AppEnvironment.defaults) {
         didSet {
+            if editModifier != .off { lastEditModifier = editModifier }
             AppEnvironment.defaults.set(editModifier.rawValue, forKey: "selectionEditModifier")
             NativeHotKeyManager.shared.register()
         }
+    }
+
+    /// Что вернуть, когда правку снова включат. Живёт до перезапуска, в настройках одно значение.
+    private(set) var lastEditModifier: EditModifier = {
+        let stored = AppPreferences.editModifier(in: AppEnvironment.defaults)
+        return stored == .off ? .shift : stored
+    }()
+
+    func setEditing(enabled: Bool) {
+        editModifier = enabled ? lastEditModifier : .off
     }
 
     /// Значения нет или оно незнакомо — Shift.
@@ -84,6 +95,12 @@ final class AppPreferences: ObservableObject {
             AppEnvironment.defaults.set(hideInDock, forKey: "hideInDock")
             applyActivationPolicy()
         }
+    }
+
+    /// «Значок в Dock» в настройках: обратное значение прежнего «Скрыть в Dock», сохранённый ключ тот же.
+    var showsDockIcon: Bool {
+        get { !hideInDock }
+        set { hideInDock = !newValue }
     }
 
     private init() {}

@@ -25,7 +25,7 @@ struct DictionaryPackDetailView: View {
                     ForEach(Array(pack.entries.enumerated()), id: \.offset) { offset, entry in
                         row(entry)
                         if offset < pack.entries.count - 1 {
-                            Divider().background(Color.uiHairline)
+                            Rectangle().fill(Color.uiHairline).frame(height: 1)
                         }
                     }
                 }
@@ -33,8 +33,8 @@ struct DictionaryPackDetailView: View {
                 .opacity(packEnabled ? 1 : 0.5)
                 .padding(.horizontal, 32)
                 .padding(.vertical, 24)
-                .frame(maxWidth: 760, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: SettingsMetrics.maxWidth)
+                .frame(maxWidth: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -65,29 +65,21 @@ struct DictionaryPackDetailView: View {
             .accessibilityLabel(Text("Наборы"))
 
             Text(DictionaryScreenLogic.packTitle(pack, uiLanguage: uiLanguage))
-                .font(.ui(.title, weight: .bold))
+                .font(.ui(.title, weight: .semibold))
                 .foregroundColor(.uiInk)
             Text("\(pack.entries.count) слов")
                 .font(.ui(.footnote))
                 .foregroundColor(.uiMidGray)
             Spacer()
             if isAgentPack {
-                Button { confirmingDelete = true } label: {
-                    Text("Удалить набор")
-                        .font(.ui(.footnote, weight: .medium))
-                        .foregroundColor(.uiInk)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.uiPaper)
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(Color.uiHairline, lineWidth: 1))
-                }
-                .buttonStyle(TactileButtonStyle())
+                UIDestructiveButton(title: "Удалить набор") { confirmingDelete = true }
             }
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 16)
-        .overlay(Divider().background(Color.uiHairline), alignment: .bottom)
+        .frame(maxWidth: SettingsMetrics.maxWidth)
+        .frame(maxWidth: .infinity)
+        .overlay(Rectangle().fill(Color.uiHairline).frame(height: 1), alignment: .bottom)
     }
 
     private func row(_ entry: PackEntry) -> some View {
@@ -110,8 +102,7 @@ struct DictionaryPackDetailView: View {
                 set: { store.setPackWord(key, enabled: $0) }
             ))
             .labelsHidden()
-            .toggleStyle(SwitchToggleStyle(tint: Color.uiSuccess))
-            .controlSize(.small)
+            .toggleStyle(.ink)
             .disabled(!packEnabled)
         }
         .padding(.horizontal, 14)

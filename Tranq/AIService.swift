@@ -179,6 +179,12 @@ final class AIProviderStore: ObservableObject {
             && (apiKey.isEmpty ? !(currentPreset?.needsKey ?? true) : true)
     }
 
+    /// Выбор в списке. Повторный выбор того же провайдера не стирает введённый адрес и модель.
+    func select(_ id: String) {
+        guard id != providerID, let preset = AIProviderPresets.preset(id: id) else { return }
+        apply(preset)
+    }
+
     func apply(_ preset: AIProviderPreset) {
         providerID = preset.id
         baseURL = preset.baseURL

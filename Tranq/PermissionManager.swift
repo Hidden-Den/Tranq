@@ -42,15 +42,43 @@ final class PermissionReturn {
     }
 }
 
+/// Чего не хватает диктовке прямо сейчас. Одна проверка на строку в окне и пункт меню.
+/// `nil`, когда всё в порядке: постоянная надпись «готов» ничего не сообщает и только занимает место.
+enum PermissionIssue: Equatable {
+    case microphone
+    case accessibility
+
+    /// Доступ к вставке нужен, только если авто-вставка включена.
+    static func current(isMicGranted: Bool, isAccessibilityGranted: Bool, autoPaste: Bool) -> PermissionIssue? {
+        if !isMicGranted { return .microphone }
+        if autoPaste && !isAccessibilityGranted { return .accessibility }
+        return nil
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .microphone: return "Нет доступа к микрофону"
+        case .accessibility: return "Нет универсального доступа"
+        }
+    }
+
+    func resolve() {
+        switch self {
+        case .microphone: PermissionManager.shared.resolveMicPermission()
+        case .accessibility: PermissionManager.shared.requestAccessibilityPermission()
+        }
+    }
+}
+
 class PermissionManager: ObservableObject {
     static let shared = PermissionManager()
     
     @Published var isMicGranted: Bool = false
     @Published var isAccessibilityGranted: Bool = false
     
-    @Published var onboardingCompleted: Bool = UserDefaults.standard.bool(forKey: "onboardingCompleted") {
+    @Published var onboardingCompleted: Bool = AppEnvironment.defaults.bool(forKey: "onboardingCompleted") {
         didSet {
-            UserDefaults.standard.set(onboardingCompleted, forKey: "onboardingCompleted")
+            AppEnvironment.defaults.set(onboardingCompleted, forKey: "onboardingCompleted")
         }
     }
     

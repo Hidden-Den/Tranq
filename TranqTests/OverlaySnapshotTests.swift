@@ -71,7 +71,6 @@ struct OverlaySnapshotTests {
                                            command: "исправь термины")
             try save(HistoryNoteView(item: edited, onDelete: {}).padding(20).background(Color.uiPanel), 720, 260, theme, "note-edited-\(name)")
             try save(EditCardSamples().padding(24).background(backdrop), 920, 620, theme, "edit-card-\(name)")
-            try save(DictationSettingsSection().background(Color.uiPanel), 760, 820, theme, "settings-\(name)")
         }
     }
 
@@ -101,7 +100,95 @@ struct OverlaySnapshotTests {
         }
     }
 
-    private func save(_ view: some View, _ width: CGFloat, _ height: CGFloat, _ theme: NSAppearance.Name, _ name: String) throws {
+    /// Всё окно целиком: каждый раздел в обычном и наименьшем размере, обе темы.
+    @Test(.enabled(if: folder != nil)) func renderWindow() throws {
+        let permissions = PermissionManager.shared, preferences = AppPreferences.shared, voice = VoiceIntelligenceSettings.shared
+        let provider = AIProviderStore.shared, history = HistoryStore.shared, rules = DictationRuleStore.shared
+        let before = (preferences.overlayPosition, voice.engine, history.items, provider.providerID, provider.baseURL, provider.model)
+        defer {
+            permissions.onboardingCompleted = false
+            (preferences.overlayPosition, voice.engine, history.items, provider.providerID, provider.baseURL, provider.model) = before
+            rules.rules.forEach { rules.remove(id: $0.id) }
+        }
+        permissions.onboardingCompleted = true
+        rules.add(.init(id: UUID(), target: .app(bundleId: "ru.keepcoder.Telegram"), displayName: "Telegram", tone: .casual, isEnabled: true))
+        rules.add(.init(id: UUID(), target: .app(bundleId: "com.apple.mail"), displayName: "Mail", tone: .business, isEnabled: true))
+        rules.add(.init(id: UUID(), target: .site(domain: "notion.so"), displayName: "notion.so", tone: .custom("без восклицаний"), isEnabled: false))
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = TranscriptionItem.dateFormat
+        func stamp(_ hours: Double) -> String { formatter.string(from: Date().addingTimeInterval(-hours * 3600)) }
+        let notes = [
+            TranscriptionItem(date: stamp(0), text: "Подними под в Kubernetes и проверь ingress.", duration: "7 сек", isUnread: true,
+                              spokenText: "ну подними под в кубернетис и это проверь ингресс", sourceText: "Подними под в кубернетис и проверь ингресс.",
+                              command: "исправь термины"),
+            TranscriptionItem(date: stamp(0.2), text: "Скинь, пожалуйста, отчёт по найму до пятницы, а то мне его ещё смотреть.", duration: "6 сек",
+                              spokenText: "скинь пожалуйста отчёт по найму до пятницы а то мне его ещё смотреть"),
+            TranscriptionItem(date: stamp(26), text: "", duration: "3 сек"),
+            TranscriptionItem(date: stamp(27), text: "Созвон переносим на четверг, на одиннадцать.", duration: "4 сек"),
+            TranscriptionItem(date: stamp(400), text: Array(repeating: "Длинная заметка про план на неделю.", count: 40).joined(separator: " "), duration: "2 мин")
+        ]
+        let sizes: [(String, CGFloat, CGFloat)] = [("normal", 1080, 760), ("min", WindowMetrics.minWidth, WindowMetrics.minHeight)]
+        for theme in [NSAppearance.Name.aqua, .darkAqua] {
+            let suffix = theme == .aqua ? "light" : "dark"
+            let locked = HistoryLockedView(state: .locked, onUnlock: {}, onErase: {}).padding(24)
+            try save(locked.background(Color.uiPanel), 640, 540, theme, "panel-history-locked-\(suffix)")
+            AppPreferences.setHistoryLockEnabled(true, in: AppEnvironment.defaults)
+            defer { AppPreferences.setHistoryLockEnabled(false, in: AppEnvironment.defaults) }
+            try save(PrivacySection(lockState: .unlocked).background(Color.uiPanel), 760, 540, theme, "panel-privacy-locked-\(suffix)")
+            let agents = MCPAccess(defaults: try #require(UserDefaults(suiteName: "tranq-agents-snapshot")))
+            agents.enabled = true
+            try save(AgentsSection(access: agents).background(Color.uiPanel), 760, 620, theme, "panel-agents-\(suffix)")
+            try save(OnboardingView(isPresented: .constant(true)), 990, 710, theme, "onboarding-\(suffix)")
+            // Настоящее меню рисует macOS, здесь проверяется состав пунктов в каждом состоянии
+            let states: [MenuBarContent] = [
+                .resolve(isRecording: false, issue: nil, lock: .off, newest: notes[1]),
+                .resolve(isRecording: true, issue: nil, lock: .off, newest: notes[1]),
+                .resolve(isRecording: false, issue: .microphone, lock: .off, newest: notes[3]),
+                .resolve(isRecording: false, issue: .accessibility, lock: .locked, newest: notes[1]),
+                .resolve(isRecording: false, issue: nil, lock: .off, newest: nil)
+            ]
+            let menus = HStack(alignment: .top, spacing: 16) {
+                ForEach(states.indices, id: \.self) { index in
+                    VStack(alignment: .leading, spacing: 8) { MenuBarItems(content: states[index]) }
+                        .buttonStyle(.plain).padding(12).frame(width: 250, alignment: .leading).background(Color.uiPanel)
+                }
+            }
+            try save(menus.padding(16).background(Color.uiWindow), 1360, 260, theme, "menu-\(suffix)")
+            for (size, width, height) in sizes {
+                func window(_ name: String, _ section: AppSection, selected: UUID? = nil) throws {
+                    let suite = "tranq-window-snapshots"
+                    let scratch = try #require(UserDefaults(suiteName: suite))
+                    scratch.removePersistentDomain(forName: suite)
+                    scratch.set(section.rawValue, forKey: AppSection.storageKey)
+                    let browser = HistoryBrowser(store: history)
+                    browser.selectedID = selected
+                    try save(ContentView(browser: browser).defaultAppStorage(scratch), width, height, theme, "window-\(name)-\(size)-\(suffix)") {
+                        permissions.isMicGranted = true
+                        permissions.isAccessibilityGranted = true
+                    }
+                }
+                history.items = []
+                try window("history-empty", .history)
+                history.items = notes
+                try window("history", .history)
+                try window("history-edited", .history, selected: notes[0].id)
+                try window("history-long", .history, selected: notes[4].id)
+                try window("history-silent", .history, selected: notes[2].id)
+                voice.engine = .airGapped
+                for section in AppSection.allCases where section != .history { try window(section.rawValue, section) }
+                voice.engine = .external
+                try window("processing-service", .processing)
+                provider.select("corporate")
+                try window("processing-gateway", .processing)
+                provider.select("openrouter")
+            }
+        }
+    }
+
+    private func save(_ view: some View, _ width: CGFloat, _ height: CGFloat, _ theme: NSAppearance.Name, _ name: String,
+                      prepare: () -> Void = {}) throws {
         let host = NSHostingView(rootView: view.frame(width: width, height: height))
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: height), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -109,6 +196,8 @@ struct OverlaySnapshotTests {
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        prepare()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         let language = Bundle.main.preferredLocalizations.first ?? "?"

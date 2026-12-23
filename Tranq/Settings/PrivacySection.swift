@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Раздел «Данные»: доступ для нейронок, логи, замок и стирание истории.
-struct DataSettingsSection: View {
+/// Раздел «Приватность»: замок, выгрузка и стирание истории, доступы macOS.
+struct PrivacySection: View {
     @State private var showingClearHistoryAlert = false
-    @State private var showingLogsSheet = false
     @StateObject private var lockModel: HistoryLockSettingsModel
     @ObservedObject private var preferences = AppPreferences.shared
+    @ObservedObject private var permissions = PermissionManager.shared
     /// Состояние замка: выгрузка доступна только при открытой истории.
     private let lockState: HistoryLockState
     /// Находка уборки при запуске: строка в карточке замка до ухода из раздела.
@@ -37,52 +37,43 @@ struct DataSettingsSection: View {
     }
 
     var body: some View {
-        SettingsPage {
-            MCPSettingsSection()
-
-            UICard {
-                HStack {
-                    Text("Логи приложения")
-                        .font(.ui(.body, weight: .medium))
-                        .foregroundColor(.uiInk)
-                    Spacer()
-                    UIOutlineButton(title: "Открыть") {
-                        showingLogsSheet = true
+        SettingsPage(section: .privacy) {
+            SettingsGroup("История") {
+                lockRow
+                    .onDisappear { if launchNotice != nil { onNoticeSeen() } }
+                if lockModel.isOn {
+                    SettingsDivider()
+                    SettingsRow("Копия", subtitle: "Сохранить историю в папку") {
+                        UIOutlineButton(title: "Выгрузить") { Task { await lockModel.export() } }
+                            .disabled(!lockModel.canExport(in: lockState))
+                            .opacity(lockModel.canExport(in: lockState) ? 1 : 0.4)
                     }
                 }
-                .sheet(isPresented: $showingLogsSheet) {
-                    LogsView()
-                }
-            }
-
-            HistoryLockCard(model: lockModel, lockState: lockState, notice: launchNotice)
-                .onDisappear { if launchNotice != nil { onNoticeSeen() } }
-
-            UICard {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Стереть историю")
-                            .font(.ui(.body, weight: .bold))
-                            .foregroundColor(.uiEmber)
-                        Text("Все диктовки удалятся с устройства безвозвратно")
-                            .font(.ui(.caption))
-                            .foregroundColor(.uiMidGray)
-                        if eraseFailed {
-                            Text("Не всё удалось стереть")
-                                .font(.ui(.caption))
-                                .foregroundColor(.uiEmber)
-                        }
-                    }
-                    Spacer()
-                    UIDestructiveButton(title: "Очистить") {
-                        showingClearHistoryAlert = true
-                    }
+                SettingsDivider()
+                SettingsRow("Стереть историю", subtitle: eraseFailed ? "Не всё удалось стереть" : "Вернуть будет нельзя",
+                            subtitleColor: eraseFailed ? .uiEmber : .uiMute) {
+                    UIDestructiveButton(title: "Стереть") { showingClearHistoryAlert = true }
                 }
             }
+            SettingsGroup("Доступы macOS") {
+                PermissionRow(title: "Микрофон", subtitle: nil, isGranted: permissions.isMicGranted) {
+                    permissions.resolveMicPermission()
+                }
+                SettingsDivider()
+                PermissionRow(title: "Универсальный доступ", subtitle: "Вставка и чтение выделенного",
+                              isGranted: permissions.isAccessibilityGranted) {
+                    permissions.requestAccessibilityPermission()
+                }
+            }
+        }
+        .onAppear { permissions.refreshPermissions() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            permissions.refreshPermissions()
         }
         .onChange(of: preferences.historyLockEnabled) { stored in
             lockModel.sync(to: stored)
         }
+        .sheet(item: $lockModel.sheet) { HistoryLockSheet(model: lockModel, sheet: $0) }
         .alert("Стереть всю историю?", isPresented: $showingClearHistoryAlert) {
             Button("Отмена", role: .cancel) { }
             Button("Стереть", role: .destructive) {
@@ -91,65 +82,41 @@ struct DataSettingsSection: View {
             }
         } message: { Text("Все сохраненные транскрипции будут удалены безвозвратно. Это действие нельзя отменить.") }
     }
+
+    private var lockRow: some View {
+        SettingsRow(title: Text("Замок"), subtitle: lockNote.text, subtitleColor: lockNote.isProblem ? .uiEmber : .uiMute) {
+            Toggle("Замок", isOn: Binding(
+                get: { lockModel.isOn },
+                set: { lockModel.requestToggle(to: $0) }))
+                .labelsHidden()
+                .toggleStyle(.ink)
+                .disabled(lockModel.isWorking)
+        }
+    }
+
+    /// Под замком сначала то, что требует внимания: сбой действия, потом находка при запуске.
+    private var lockNote: (text: Text, isProblem: Bool) {
+        if lockModel.sheet == nil, let message = lockModel.errorMessage { return (Text(message), true) }
+        if let launchNotice { return (Text(launchNotice.text), true) }
+        return (lockModel.isOn ? Text("Ключ хранится на этом Mac") : Text("Открывать по Touch ID"), false)
+    }
 }
 
-/// Карточка «Замок истории»: переключатель, ключ и выгрузка.
-private struct HistoryLockCard: View {
-    @ObservedObject var model: HistoryLockSettingsModel
-    let lockState: HistoryLockState
-    let notice: HistoryMigration.LaunchNotice?
+/// Доступ macOS: выдан или кнопка, которая его просит.
+private struct PermissionRow: View {
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey?
+    let isGranted: Bool
+    let onAllow: () -> Void
 
     var body: some View {
-        UICard {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Замок истории")
-                            .font(.ui(.body, weight: .medium))
-                            .foregroundColor(.uiInk)
-                        Text("Требовать Touch ID")
-                            .font(.ui(.caption))
-                            .foregroundColor(.uiMidGray)
-                        if let notice {
-                            Text(notice.text)
-                                .font(.ui(.caption))
-                                .foregroundColor(.uiEmber)
-                        }
-                    }
-                    Spacer()
-                    Toggle("", isOn: Binding(
-                        get: { model.isOn },
-                        set: { model.requestToggle(to: $0) }))
-                        .labelsHidden()
-                        .toggleStyle(SwitchToggleStyle(tint: Color.uiSuccess))
-                        .disabled(model.isWorking)
-                }
-
-                if model.isOn {
-                    Divider().background(Color.uiHairline)
-
-                    HStack {
-                        Text("Ключ хранится на этом Mac")
-                            .font(.ui(.caption))
-                            .foregroundColor(.uiMidGray)
-                        Spacer()
-                        UIOutlineButton(title: "Выгрузить") {
-                            Task { await model.export() }
-                        }
-                        .disabled(!model.canExport(in: lockState))
-                        .opacity(model.canExport(in: lockState) ? 1 : 0.4)
-                    }
-                }
-
-                if model.sheet == nil, let message = model.errorMessage {
-                    Text(message)
-                        .font(.ui(.caption))
-                        .foregroundColor(.uiEmber)
-                }
+        SettingsRow(title, subtitle: subtitle) {
+            if isGranted {
+                SettingsStatus(title: "Разрешён")
+            } else {
+                SettingsStatus(title: "Нет доступа", isGood: false)
+                UIOutlineButton(title: "Разрешить", action: onAllow)
             }
-        }
-        .sheet(item: $model.sheet) { sheet in
-            HistoryLockSheet(model: model, sheet: sheet)
         }
     }
 }

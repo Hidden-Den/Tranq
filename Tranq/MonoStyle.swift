@@ -56,7 +56,13 @@ extension Color {
     static let uiInk = dynamic(light: "#0a0a0a", dark: "#fafafa")
     static let uiInkSoft = dynamic(light: "#171717", dark: "#d4d4d8")
     static let uiMidGray = dynamic(light: "#737373", dark: "#a1a1aa")
+    /// Пояснения и подписи групп: темнее `uiMidGray` в светлой теме, читается и на сером фоне меню.
+    static let uiMute = dynamic(light: "#63636b", dark: "#a1a1aa")
     static let uiHairline = dynamic(light: "#e5e5e5", dark: "#27272a")
+    /// Рамка полей ввода и выключенных выключателей.
+    static let uiControl = dynamic(light: "#8e8e93", dark: "#63636b")
+    /// Выбранная часть переключателя.
+    static let uiSegment = dynamic(light: "#ffffff", dark: "#3f3f46")
     static let uiWarn = dynamic(light: "#FF9F0A", dark: "#F59E0B")
     static let uiEmber = dynamic(light: "#e7000b", dark: "#ef4444")
     
@@ -110,6 +116,27 @@ enum UIRadius {
     static let xl: CGFloat = 24
 }
 
+// MARK: - Форма кнопок
+
+/// В окне кнопки прямоугольные, первый запуск остаётся с прежними скруглёнными.
+enum UIControlShape {
+    case compact, pill
+
+    var radius: CGFloat { self == .pill ? UIRadius.lg : UIRadius.sm }
+    var verticalPadding: CGFloat { self == .pill ? 8 : 7 }
+}
+
+private struct ControlShapeKey: EnvironmentKey {
+    static let defaultValue = UIControlShape.compact
+}
+
+extension EnvironmentValues {
+    var controlShape: UIControlShape {
+        get { self[ControlShapeKey.self] }
+        set { self[ControlShapeKey.self] = newValue }
+    }
+}
+
 // MARK: - Базовые ТАКТИЛЬНЫЕ UI Компоненты
 
 struct UICard<Content: View>: View {
@@ -126,16 +153,18 @@ struct UICard<Content: View>: View {
 struct UIOutlineButton: View {
     let title: LocalizedStringKey
     let action: () -> Void
+    @Environment(\.controlShape) private var shape
     var body: some View {
         Button(action: action) {
             Text(title)
+                .lineLimit(1)
                 .font(.ui(.body, weight: .medium))
                 .foregroundColor(.uiInk)
-                .padding(.vertical, 8)
+                .padding(.vertical, shape.verticalPadding)
                 .padding(.horizontal, 14)
                 .background(Color.uiPaper)
-                .cornerRadius(UIRadius.lg)
-                .overlay(RoundedRectangle(cornerRadius: UIRadius.lg).stroke(Color.uiHairline, lineWidth: 1))
+                .cornerRadius(shape.radius)
+                .overlay(RoundedRectangle(cornerRadius: shape.radius).stroke(Color.uiHairline, lineWidth: 1))
         }
         .buttonStyle(TactileButtonStyle()) // ТАКТИЛЬНЫЙ СТИЛЬ
     }
@@ -144,16 +173,18 @@ struct UIOutlineButton: View {
 struct UIDestructiveButton: View {
     let title: LocalizedStringKey
     let action: () -> Void
+    @Environment(\.controlShape) private var shape
     var body: some View {
         Button(action: action) {
             Text(title)
+                .lineLimit(1)
                 .font(.ui(.body, weight: .medium))
                 .foregroundColor(.uiEmber)
-                .padding(.vertical, 8)
+                .padding(.vertical, shape.verticalPadding)
                 .padding(.horizontal, 14)
                 .background(Color.uiEmber.opacity(0.1))
-                .cornerRadius(UIRadius.lg)
-                .overlay(RoundedRectangle(cornerRadius: UIRadius.lg).stroke(Color.uiEmber.opacity(0.2), lineWidth: 1))
+                .cornerRadius(shape.radius)
+                .overlay(RoundedRectangle(cornerRadius: shape.radius).stroke(Color.uiEmber.opacity(0.2), lineWidth: 1))
         }
         .buttonStyle(TactileButtonStyle()) // ТАКТИЛЬНЫЙ СТИЛЬ
     }
@@ -161,16 +192,22 @@ struct UIDestructiveButton: View {
 
 struct UIPrimaryButton: View {
     let title: LocalizedStringKey
+    var icon: String?
     let action: () -> Void
+    @Environment(\.controlShape) private var shape
     var body: some View {
         Button(action: action) {
-            Text(title)
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon).font(.ui(.caption, weight: .bold)) }
+                Text(title).lineLimit(1)
+            }
+                .fixedSize()
                 .font(.ui(.body, weight: .medium))
                 .foregroundColor(Color.dynamic(light: "#ffffff", dark: "#000000"))
-                .padding(.vertical, 8)
+                .padding(.vertical, shape.verticalPadding)
                 .padding(.horizontal, 16)
                 .background(Color.uiInk)
-                .cornerRadius(UIRadius.lg)
+                .cornerRadius(shape.radius)
         }
         .buttonStyle(TactileButtonStyle()) // ТАКТИЛЬНЫЙ СТИЛЬ
     }

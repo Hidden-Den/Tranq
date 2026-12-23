@@ -1,11 +1,9 @@
 import SwiftUI
 
-// MARK: - Секция «Доступ для нейронок»
-
-/// Три выключателя доступа и блок конфига для клиента нейронки.
+/// Раздел «Агенты»: что нейронка может делать со словарём и диктовками и как её подключить.
 /// Полный доступ и историю нельзя включить без подтверждения: флаг ставится только после согласия.
 /// Эти два выключателя видны только при включённом доступе: пока дверь закрыта, они ничего не решают.
-struct MCPSettingsSection: View {
+struct AgentsSection: View {
     @ObservedObject var access = MCPAccess.shared
 
     /// Выключатель с предупреждением, который человек пытается включить, пока не подтвердит.
@@ -53,32 +51,18 @@ struct MCPSettingsSection: View {
     }
 
     var body: some View {
-        UICard {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ДОСТУП ДЛЯ НЕЙРОНОК")
-                        .font(.ui(.caption, weight: .bold))
-                        .tracking(1.0)
-                        .foregroundColor(.uiMidGray)
-                    Text("Нейронка поможет вести словарь")
-                        .font(.ui(.caption))
-                        .foregroundColor(.uiMidGray)
-                }
-
-                switchRow("Доступ", subtitle: "Читать словарь, добавлять слова", isOn: $access.enabled)
-
+        SettingsPage(section: .agents) {
+            SettingsGroup {
+                SettingsToggle("Словарь", subtitle: "Читать и добавлять слова", isOn: $access.enabled)
                 if access.enabled {
-                    Divider().background(Color.uiHairline)
-                    switchRow("Полный доступ", subtitle: "Удалять слова и выключать наборы", isOn: fullAccessBinding)
-
-                    Divider().background(Color.uiHairline)
-                    switchRow("История", subtitle: "Читать ваши диктовки", isOn: historyBinding)
-
-                    if let executable = Bundle.main.executableURL {
-                        Divider().background(Color.uiHairline)
-                        configBlock(binaryURL: executable)
-                    }
+                    SettingsDivider()
+                    SettingsToggle("Полный доступ", subtitle: "Удалять слова, выключать наборы", isOn: fullAccessBinding)
+                    SettingsDivider()
+                    SettingsToggle("Диктовки", subtitle: "Читать историю", isOn: historyBinding)
                 }
+            }
+            if access.enabled, let executable = Bundle.main.executableURL {
+                SettingsGroup("Подключение") { configBlock(binaryURL: executable) }
             }
         }
         .alert(
@@ -125,47 +109,18 @@ struct MCPSettingsSection: View {
         }
     }
 
-    private func switchRow(_ title: LocalizedStringKey, subtitle: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.ui(.body, weight: .medium))
-                    .foregroundColor(.uiInk)
-                Text(subtitle)
-                    .font(.ui(.caption))
-                    .foregroundColor(.uiMidGray)
-            }
-            Spacer()
-            Toggle(isOn: isOn) { Text(title) }
-                .labelsHidden()
-                .toggleStyle(SwitchToggleStyle(tint: Color.uiSuccess))
-        }
-    }
-
     // MARK: Конфиг
 
     /// Текст конфига и одна кнопка копирования. Кнопка сама на пару секунд показывает, что скопировано.
     /// Переключатель выбирает клиента, и кнопка копирует то, что показано.
     private func configBlock(binaryURL: URL) -> some View {
         let text = configClient.text(binaryURL: binaryURL)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Конфиг")
-                        .font(.ui(.body, weight: .medium))
-                        .foregroundColor(.uiInk)
-                    Text(configClient.hint)
-                        .font(.ui(.caption))
-                        .foregroundColor(.uiMidGray)
-                }
-                Spacer()
-                Picker("", selection: $configClient) {
-                    Text(verbatim: "JSON").tag(ConfigClient.json)
-                    Text(verbatim: "Codex").tag(ConfigClient.codex)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+        return VStack(alignment: .leading, spacing: 0) {
+            SettingsRow("Конфиг", subtitle: configClient.hint) {
+                UISegmented(selection: $configClient, expands: false, segments: [
+                    UISegment(text: Text(verbatim: "JSON"), value: ConfigClient.json),
+                    UISegment(text: Text(verbatim: "Codex"), value: ConfigClient.codex)
+                ])
                 CopyFeedbackButton(textToCopy: text)
             }
             Text(verbatim: text)
@@ -176,9 +131,11 @@ struct MCPSettingsSection: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
-                .background(Color.uiCanvas)
-                .cornerRadius(UIRadius.sm)
+                .background(RoundedRectangle(cornerRadius: UIRadius.sm).fill(Color.uiCanvas))
                 .overlay(RoundedRectangle(cornerRadius: UIRadius.sm).stroke(Color.uiHairline, lineWidth: 1))
+                .padding(.horizontal, SettingsMetrics.rowPadding)
+                .padding(.top, 4)
+                .padding(.bottom, 12)
         }
     }
 }
