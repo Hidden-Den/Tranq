@@ -1,0 +1,19 @@
+scripts/build-transcribe-cli.sh
+  s_46f68596615c23::t_773b100c7aa87d 30,33-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ca4e81e58c05ba74b5271113fc47d17e49b3f5ca",
+  "prompts": {},
+  "sessions": {
+    "s_46f68596615c23": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7fabdc9-51d3-4d07-b759-30a4880406af",
+        "model": "unknown"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
