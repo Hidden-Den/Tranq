@@ -11,7 +11,8 @@ struct HistoryNoteView: View {
 
     @ObservedObject private var playback = PlaybackController.shared
     @State private var draft: String
-    @State private var showsSpoken = false
+    /// Показан второй текст заметки: сказанное у диктовки, исходный у правки.
+    @State private var showsSource = false
 
     init(item: TranscriptionItem, onDelete: @escaping () -> Void) {
         self.item = item
@@ -20,7 +21,11 @@ struct HistoryNoteView: View {
     }
 
     private var visibleText: String {
-        showsSpoken ? (item.spokenText ?? "") : draft
+        showsSource ? sourceText : draft
+    }
+
+    private var sourceText: String {
+        item.sourceText ?? item.spokenText ?? ""
     }
 
     var body: some View {
@@ -28,6 +33,12 @@ struct HistoryNoteView: View {
         Group {
             VStack(alignment: .leading, spacing: 12) {
                 header
+                if let command = item.command {
+                    Label(command, systemImage: "wand.and.stars")
+                        .font(.ui(.caption))
+                        .foregroundColor(.uiMidGray)
+                        .lineLimit(2)
+                }
                 Divider().background(Color.uiHairline)
                 textArea
                 if playback.hasAudio(for: item.id) {
@@ -37,7 +48,7 @@ struct HistoryNoteView: View {
         }
         .onAppear { playback.prepare(for: item.id) }
         .onDisappear { saveNow() }
-        .onChange(of: showsSpoken) { _ in saveNow() }
+        .onChange(of: showsSource) { _ in saveNow() }
     }
 
     // MARK: - Строка управления
@@ -61,10 +72,10 @@ struct HistoryNoteView: View {
                 }
             }
             Spacer(minLength: 12)
-            if item.showsSpokenToggle {
-                Picker("", selection: $showsSpoken) {
+            if item.sourceText != nil || item.showsSpokenToggle {
+                Picker("", selection: $showsSource) {
                     Text("Итог").tag(false)
-                    Text("Сказано").tag(true)
+                    if item.sourceText != nil { Text("Исходный").tag(true) } else { Text("Сказано").tag(true) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -93,8 +104,8 @@ struct HistoryNoteView: View {
 
     @ViewBuilder
     private var textArea: some View {
-        if showsSpoken {
-            EditableTextView(text: .constant(item.spokenText ?? ""), isEditable: false, autoFocus: false)
+        if showsSource {
+            EditableTextView(text: .constant(sourceText), isEditable: false, autoFocus: false)
         } else {
             ZStack(alignment: .topLeading) {
                 EditableTextView(text: $draft, autoFocus: false) { HistoryStore.shared.scheduleEdit(id: item.id, text: $0) }

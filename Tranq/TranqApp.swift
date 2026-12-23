@@ -34,8 +34,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         hotKey.isExternalRecordingActive = {
             AudioCapture.shared.isRecording
         }
+        hotKey.onEditModifierPressed = {
+            // Вторым модификатор нажимают в начале записи; при остановке превращать уже нечего
+            if AudioCapture.shared.isRecording { AudioCapture.shared.startEditing() }
+        }
         hotKey.onHotKeyPressed = {
-            if hotKey.mode == .pushToTalk {
+            if hotKey.isEditPress, !AudioCapture.shared.isRecording {
+                AudioCapture.shared.startEditing()
+            } else if hotKey.mode == .pushToTalk {
                 if !AudioCapture.shared.isRecording {
                     AudioCapture.shared.startRecording()
                 }
@@ -44,6 +50,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         hotKey.onHotKeyReleased = {
+            if hotKey.mode == .pushToTalk { AudioCapture.shared.cancelPendingEdit() }
             if hotKey.mode == .pushToTalk, AudioCapture.shared.isRecording {
                 AudioCapture.shared.stopRecording()
             }

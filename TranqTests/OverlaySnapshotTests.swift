@@ -55,7 +55,19 @@ struct OverlaySnapshotTests {
                 HistoryCard(item: TranscriptionItem(date: "23.12.2026, 11:58", text: "Обычная заметка", duration: "4 сек"), isSelected: true)
             }
             try save(cards.padding(16).frame(width: 300).background(Color.uiSidebar), 300, 200, theme, "history-\(name)")
-            try save(DictationSettingsSection().background(Color.uiPanel), 760, 760, theme, "settings-\(name)")
+            let label = String(localized: "Выделение")
+            let edits = [
+                OverlayContent(phase: .recording, rule: label), OverlayContent(phase: .editing, rule: label),
+                OverlayContent(phase: .result(.replaced), rule: label), OverlayContent(phase: .result(.editFailed)),
+                OverlayContent(phase: .result(.commandNotRecognized))
+            ] + [EditRefusal.nothingSelected, .secureInput, .noAccess, .tooLong, .notConfigured, .unreadable].map { OverlayContent(phase: .result(.editRefused($0))) }
+            let backdrop = theme == .aqua ? Color(hex: "#D3D9DE") : Color(hex: "#23292F")
+            let editGrid = LazyVGrid(columns: Array(repeating: GridItem(.fixed(390)), count: 3), spacing: 22) {
+                ForEach(edits.indices, id: \.self) { OverlayView(content: edits[$0]) }
+            }
+            try save(editGrid.padding(24).background(backdrop), 1240, 340, theme, "edit-states-\(name)")
+            try save(EditCardSamples().padding(24).background(backdrop), 920, 620, theme, "edit-card-\(name)")
+            try save(DictationSettingsSection().background(Color.uiPanel), 760, 820, theme, "settings-\(name)")
         }
     }
 
@@ -99,5 +111,30 @@ struct OverlaySnapshotTests {
         let folder = URL(fileURLWithPath: try #require(Self.folder))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
+    }
+}
+
+/// Окно с результатом: обычное, исходный текст, после неудачи и длинный текст.
+private struct EditCardSamples: View {
+    @MainActor static func card(_ old: String, _ new: String, original: Bool = false, failed: Bool = false) -> EditCardModel {
+        let target = FocusSnapshot(pid: 1, bundleIdentifier: nil, appName: "Telegram")
+        let model = EditCardModel(proposal: .init(selection: .init(text: old, target: target), command: "исправь ошибки", result: new), isNotReplaced: failed,
+                                  replace: { _ in false }, onClose: { _ in })
+        model.showsOriginal = original
+        return model
+    }
+
+    private static let old = "привет скинь пожалуста отчет по найму до пятницы а то мне его еще смотреть"
+    private static let new = "Привет, скинь пожалуйста отчёт по найму до пятницы а то мне его еще смотреть"
+    private let normal = card(old, new)
+    private let original = card(old, new, original: true)
+    private let failed = card(old, new, failed: true)
+    private let long = card(old, Array(repeating: new, count: 9).joined(separator: "\n\n"))
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 20) {
+            VStack(spacing: 20) { EditCardView(model: normal); EditCardView(model: original); EditCardView(model: failed) }
+            EditCardView(model: long)
+        }
     }
 }

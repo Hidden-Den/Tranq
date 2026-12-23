@@ -41,6 +41,19 @@ final class AppPreferences: ObservableObject {
         defaults.string(forKey: "overlayPosition").flatMap(OverlayPosition.init) ?? .top
     }
 
+    /// Модификатор правки выделенного. Сочетание Carbon регистрируется заново сразу.
+    @Published var editModifier: EditModifier = AppPreferences.editModifier(in: AppEnvironment.defaults) {
+        didSet {
+            AppEnvironment.defaults.set(editModifier.rawValue, forKey: "selectionEditModifier")
+            NativeHotKeyManager.shared.register()
+        }
+    }
+
+    /// Значения нет или оно незнакомо — Shift.
+    static func editModifier(in defaults: UserDefaults) -> EditModifier {
+        defaults.string(forKey: "selectionEditModifier").flatMap(EditModifier.init) ?? .shift
+    }
+
     /// Замок истории. Флаг меняет только миграция после успешного включения или выключения.
     @Published var historyLockEnabled: Bool = AppPreferences.historyLockEnabled(in: AppEnvironment.defaults) {
         didSet { AppPreferences.setHistoryLockEnabled(historyLockEnabled, in: AppEnvironment.defaults) }

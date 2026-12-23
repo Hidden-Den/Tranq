@@ -36,6 +36,15 @@ private final class Rig {
     var timers: [(delay: TimeInterval, fire: () -> Void)] = []
     var highlightOn = false
     var sounds: [String] = []
+    // Правка выделенного
+    var refusal: EditRefusal?
+    var selection: Result<SelectedText, EditRefusal> = .success(.init(text: "исходный", target: .init(pid: 1, bundleIdentifier: nil, appName: "Заметки")))
+    var readDelay: Duration = .zero
+    var command: String? = "исправь ошибки"
+    var edited: Result<String, CleanupBackendError> = .success("исправленный")
+    var editDelay: Duration = .zero
+    var proposals: [(proposal: EditProposal, close: (EditOutcome) -> Void)] = []
+    var copied: [String] = []
     private(set) var overlay: DictationOverlay!
     private(set) var capture: AudioCapture!
 
@@ -60,7 +69,27 @@ private final class Rig {
         environment.playSuccess = { [unowned self] in sounds.append("success") }
         environment.playCancel = { [unowned self] in sounds.append("cancel") }
         environment.playWarning = { [unowned self] in sounds.append("warning") }
+        environment.editRefusal = { [unowned self] in refusal }
+        environment.readSelection = { [unowned self] _ in
+            let answer = selection
+            try? await Task.sleep(for: readDelay)
+            return answer
+        }
+        environment.recognizeCommand = { [unowned self] _, _ in command }
+        environment.edit = { [unowned self] _, _ in
+            let answer = edited
+            try await Task.sleep(for: editDelay)
+            return try answer.get()
+        }
+        environment.presentEdit = { [unowned self] in proposals.append(($0, $1)) }
+        environment.dismissEdit = {}
+        environment.copy = { [unowned self] in copied.append($0) }
         capture = AudioCapture(environment: environment, overlay: overlay)
+    }
+
+    func wait(_ condition: () -> Bool) async throws {
+        for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(condition())
     }
 
     /// Записывает и ждёт, пока задание дойдёт до конвейера.
@@ -415,5 +444,137 @@ struct FallbackReasonNoteTests {
         let note = TranscriptionItem(date: "19.11.2026, 10:00", text: "т", duration: "5 сек", fallbackReason: "timeout")
         #expect(note.withText("другой").fallbackReason == "timeout")
         #expect(try JSONDecoder().decode(TranscriptionItem.self, from: JSONEncoder().encode(note)) == note)
+    }
+}
+
+/// Правка выделенного: запись команды, окошко и отказы. Диктовка при этом не запускается.
+extension DictationOverlayTests {
+    private func startEdit(_ rig: Rig) async throws {
+        rig.capture.startEditing()
+        try await rig.wait { rig.capture.isRecording }
+    }
+
+    @Test func editGoesFromSelectionToHistory() async throws {
+        let rig = Rig()
+        try await startEdit(rig)
+        #expect(rig.overlay.content == OverlayContent(phase: .recording, rule: String(localized: "Выделение")))
+        rig.capture.stopRecording()
+        try await rig.wait { !rig.proposals.isEmpty }
+        #expect(rig.jobs.isEmpty)
+        #expect(rig.inserted.isEmpty)
+        #expect(!rig.presenter.isShown)
+        #expect(!rig.highlightOn)
+        let (proposal, close) = rig.proposals[0]
+        #expect(proposal.command == "исправь ошибки")
+        let text = "правка \(UUID().uuidString)"
+        close(.replaced(text))
+        #expect(rig.result == .replaced)
+        let note = try #require(HistoryStore.shared.items.first { $0.text == text })
+        #expect(note.sourceText == "исходный")
+        #expect(note.command == "исправь ошибки")
+    }
+
+    @Test(arguments: [EditRefusal.nothingSelected, .secureInput, .tooLong, .unreadable]) func refusedSelectionDoesNotRecord(_ refusal: EditRefusal) async throws {
+        let rig = Rig()
+        rig.selection = .failure(refusal)
+        rig.capture.startEditing()
+        try await rig.wait { rig.result != nil }
+        #expect(rig.result == .editRefused(refusal))
+        #expect(!rig.capture.isRecording)
+        #expect(rig.sounds == ["warning"])
+        // После отказа обычная диктовка работает
+        try await rig.dictate()
+    }
+
+    @Test(arguments: [EditRefusal.noAccess, .notConfigured]) func refusedBeforeReading(_ refusal: EditRefusal) {
+        let rig = Rig()
+        rig.refusal = refusal
+        rig.capture.startEditing()
+        #expect(rig.result == .editRefused(refusal))
+    }
+
+    /// Модификатор нажат вторым: идущая запись становится командой, а не вставляется.
+    @Test func startedDictationBecomesEdit() async throws {
+        let rig = Rig()
+        rig.capture.startRecording()
+        rig.capture.startEditing()
+        #expect(rig.overlay.content.rule == String(localized: "Выделение"))
+        try await Task.sleep(for: .milliseconds(50))
+        rig.capture.stopRecording()
+        try await rig.wait { !rig.proposals.isEmpty }
+        #expect(rig.jobs.isEmpty)
+        #expect(rig.sounds.filter { $0 == "start" }.count == 1)
+    }
+
+    @Test func startedDictationWithoutSelectionIsDropped() async throws {
+        let rig = Rig()
+        rig.selection = .failure(.nothingSelected)
+        rig.capture.startRecording()
+        rig.capture.startEditing()
+        try await rig.wait { rig.result != nil }
+        #expect(rig.result == .editRefused(.nothingSelected))
+        #expect(!rig.capture.isRecording)
+        #expect(rig.jobs.isEmpty)
+    }
+
+    @Test func releaseWhileReadingStartsNothing() async throws {
+        let rig = Rig()
+        rig.readDelay = .milliseconds(50)
+        rig.capture.startEditing()
+        rig.capture.cancelPendingEdit()
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(!rig.capture.isRecording)
+        #expect(rig.sounds.isEmpty)
+    }
+
+    @Test func failuresKeepSourceText() async throws {
+        let silent = Rig()
+        silent.command = nil
+        try await startEdit(silent)
+        silent.capture.stopRecording()
+        try await silent.wait { silent.result != nil }
+        #expect(silent.result == .commandNotRecognized)
+
+        let broken = Rig()
+        broken.edited = .failure(.truncated)
+        try await startEdit(broken)
+        broken.capture.stopRecording()
+        try await broken.wait { broken.result != nil }
+        #expect(broken.result == .editFailed)
+        #expect(broken.proposals.isEmpty)
+        #expect(broken.inserted.isEmpty)
+    }
+
+    @Test func escapeCancelsRecordingAndWaiting() async throws {
+        let recording = Rig()
+        try await startEdit(recording)
+        recording.capture.cancelRecording()
+        #expect(recording.result == .cancelled(keptInHistory: false))
+        #expect(recording.jobs.isEmpty)
+
+        let waiting = Rig()
+        waiting.editDelay = .milliseconds(80)
+        try await startEdit(waiting)
+        waiting.capture.stopRecording()
+        try await waiting.wait { waiting.overlay.content.phase == .editing }
+        waiting.capture.cancelRecording()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(waiting.result == .cancelled(keptInHistory: false))
+        #expect(waiting.proposals.isEmpty)
+        #expect(!waiting.highlightOn)
+    }
+
+    @Test func newDictationReplacesWaitingEdit() async throws {
+        let rig = Rig()
+        rig.editDelay = .milliseconds(80)
+        try await startEdit(rig)
+        rig.capture.stopRecording()
+        try await rig.wait { rig.overlay.content.phase == .editing }
+        rig.capture.startRecording()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(rig.overlay.content.phase == .recording)
+        #expect(rig.proposals.isEmpty)
+        rig.capture.stopRecording()
+        try await rig.wait { rig.jobs.count == 1 }
     }
 }

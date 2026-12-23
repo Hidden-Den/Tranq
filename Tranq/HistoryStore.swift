@@ -13,6 +13,10 @@ struct TranscriptionItem: Identifiable, Codable, Hashable {
     var createdAt: Date? = Date()
     /// Почему текст вставлен без модели. Пусто, если модель ответила, и у заметок до 3.8.
     var fallbackReason: String?
+    /// Правка выделенного: каким текст был до неё. У диктовок и заметок до 3.9 пусто.
+    var sourceText: String?
+    /// Что попросили сделать с выделенным текстом.
+    var command: String?
 
     /// Показывать ли переключатель «Итог / Сказано»: только если сказанное отличается от итога.
     var showsSpokenToggle: Bool {
@@ -28,7 +32,7 @@ struct TranscriptionItem: Identifiable, Codable, Hashable {
     }
 
     func withText(_ newText: String) -> TranscriptionItem {
-        TranscriptionItem(id: id, date: date, text: newText, duration: duration, speedup: speedup, isUnread: isUnread, spokenText: spokenText, createdAt: createdAt, fallbackReason: fallbackReason)
+        TranscriptionItem(id: id, date: date, text: newText, duration: duration, speedup: speedup, isUnread: isUnread, spokenText: spokenText, createdAt: createdAt, fallbackReason: fallbackReason, sourceText: sourceText, command: command)
     }
 
     static let dateFormat = "dd.MM.yyyy, HH:mm"

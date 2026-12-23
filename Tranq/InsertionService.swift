@@ -172,10 +172,20 @@ public final class InsertionService {
     }
 
     private func postCleanCommandV(to pid: pid_t) -> Bool {
+        postCommand(.paste, to: pid)
+    }
+
+    /// Клавиши команд по местам на раскладке ANSI: код клавиши не зависит от языка ввода.
+    enum CommandKey: CGKeyCode {
+        case copy = 0x08
+        case paste = 0x09
+    }
+
+    @discardableResult
+    func postCommand(_ key: CommandKey, to pid: pid_t) -> Bool {
         let source = CGEventSource(stateID: .combinedSessionState)
-        // 0x09 = Virtual key code for 'V' on ANSI layout
-        guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: false) else { return false }
+        guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: key.rawValue, keyDown: true),
+              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: key.rawValue, keyDown: false) else { return false }
 
         // Строго очищаем все флаги, оставляя только маску Command,
         // чтобы избежать случайного срабатывания ⌥⌘V или ⌃⌘V при зажатых модификаторах

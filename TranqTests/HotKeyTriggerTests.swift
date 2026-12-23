@@ -294,4 +294,64 @@ struct HotKeyTriggerTests {
         #expect(pressedCount == 1)
         #expect(releasedCount == 1)
     }
+
+    // MARK: - Модификатор правки выделенного
+
+    private func sendFn(_ manager: NativeHotKeyManager, _ extra: CGEventFlags = []) async throws {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: 63, keyDown: true)!
+        event.flags = [.maskSecondaryFn, CGEventFlags(rawValue: 0x00800000), extra]
+        manager.handleEventTap(type: .flagsChanged, event: event)
+        try await Task.sleep(nanoseconds: 50_000_000)
+    }
+
+    @Test func editModifierBeforeKeyMarksThePress() async throws {
+        try await withFnToggle { manager in
+            var edits: [Bool] = []
+            manager.onHotKeyPressed = { edits.append(manager.isEditPress) }
+            try await sendFn(manager, .maskShift)
+            manager.resetModifierState()
+            try await sendFn(manager)
+            manager.resetModifierState()
+            try await sendFn(manager, .maskAlternate)
+            #expect(edits == [true, false, false])
+        }
+    }
+
+    @Test(arguments: [(0.3, 1), (0.5, 0)]) func editModifierAfterKeyCountsOnlyAtOnce(delay: TimeInterval, expected: Int) async throws {
+        try await withFnToggle { manager in
+            let before = manager.onEditModifierPressed
+            var clock = Date()
+            manager.now = { clock }
+            defer { manager.onEditModifierPressed = before; manager.now = Date.init }
+            var (pressed, edits) = (0, 0)
+            manager.onHotKeyPressed = { pressed += 1 }
+            manager.onEditModifierPressed = { edits += 1 }
+            try await sendFn(manager)
+            clock += delay
+            try await sendFn(manager, .maskShift)
+            try await sendFn(manager)
+            try await sendFn(manager, .maskShift)
+            #expect(pressed == 1)
+            #expect(edits == expected)
+        }
+    }
+
+    @Test func editModifierAvoidsTheDictationKey() {
+        #expect(EditModifier.effective(.shift, for: .fnKey) == .shift)
+        #expect(EditModifier.effective(.shift, for: .singleModifier(.rightShift)) == .option)
+        #expect(EditModifier.effective(.option, for: .optionSpace) == .shift)
+        #expect(EditModifier.effective(.off, for: .singleModifier(.rightShift)) == .off)
+        #expect(EditModifier.available(for: .rightOptionKey) == [.shift, .control, .command])
+    }
+
+    @Test func carbonEditCombinationMarksThePress() async throws {
+        try await withFnToggle { manager in
+            var edits: [Bool] = []
+            manager.onHotKeyPressed = { edits.append(manager.isEditPress) }
+            manager.handleCarbonHotKey(pressed: true, isEdit: true)
+            manager.handleCarbonHotKey(pressed: false)
+            manager.handleCarbonHotKey(pressed: true)
+            #expect(edits == [true, false])
+        }
+    }
 }

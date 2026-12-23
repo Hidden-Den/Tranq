@@ -155,16 +155,19 @@ struct AccessibilityURLSource: FocusedURLSource {
 }
 
 /// Chromium строит дерево Accessibility только после просьбы, и просить достаточно один раз на процесс.
-private final class ManualAccessibilityTracker: @unchecked Sendable {
+final class ManualAccessibilityTracker: @unchecked Sendable {
     static let shared = ManualAccessibilityTracker()
     private let lock = NSLock()
     private var enabledPids = Set<pid_t>()
 
-    func enableOnce(for app: AXUIElement, pid: pid_t) {
+    /// Возвращает, приняло ли приложение просьбу: на неё отвечают только программы на Chromium.
+    @discardableResult
+    func enableOnce(for app: AXUIElement, pid: pid_t) -> Bool {
         let isNew = lock.withLock { enabledPids.insert(pid).inserted }
-        guard isNew else { return }
+        guard isNew else { return true }
         let status = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
         // Неудачную просьбу повторит следующая диктовка
         if status != .success { _ = lock.withLock { enabledPids.remove(pid) } }
+        return status == .success
     }
 }

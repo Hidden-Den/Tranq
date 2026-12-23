@@ -66,6 +66,26 @@ struct DictationSettingsSection: View {
                     Divider().overlay(Color.uiHairline)
 
                     HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Правка выделенного")
+                                .font(.ui(.body, weight: .medium))
+                                .foregroundColor(.uiInk)
+                            Text("Команда голосом вместе с клавишей диктовки")
+                                .font(.ui(.caption))
+                                .foregroundColor(.uiMidGray)
+                        }
+                        Spacer()
+                        UIDropdownPicker(selection: Binding(
+                            get: { EditModifier.effective(preferences.editModifier, for: hotKey.trigger) },
+                            set: { preferences.editModifier = $0 }
+                        ), options: EditModifier.available(for: hotKey.trigger).map {
+                            .init(LocalizedStringKey($0.title), value: $0)
+                        } + [.init("Выключено", value: EditModifier.off)], width: 160)
+                    }
+
+                    Divider().background(Color.uiHairline)
+
+                    HStack {
                         Text("Отмена записи")
                             .font(.ui(.body, weight: .medium))
                             .foregroundColor(.uiInk)

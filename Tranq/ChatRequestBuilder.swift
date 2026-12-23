@@ -33,7 +33,7 @@ extension AIProviderConfig {
 /// Сборка запросов к внешним провайдерам: формат OpenAI или Anthropic.
 enum ChatRequestBuilder {
     /// Потоковый запрос очистки. `user` уходит как есть.
-    static func streamRequest(config: AIProviderConfig, system: String, user: String) throws -> URLRequest {
+    static func streamRequest(config: AIProviderConfig, system: String, user: String, maxTokens: Int = 1024) throws -> URLRequest {
         var cleanBase = config.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         // Адрес без версии вводят часто: у этих двух сервисов она обязательна
         if cleanBase == "https://api.anthropic.com" || cleanBase == "https://api.openai.com" { cleanBase += "/v1" }
@@ -56,7 +56,7 @@ enum ChatRequestBuilder {
 
         var body: [String: Any] = ["model": config.model, "stream": true]
         if config.isAnthropic {
-            body["max_tokens"] = 1024
+            body["max_tokens"] = maxTokens
             body["temperature"] = 0.1
             body["messages"] = [["role": "user", "content": user]]
             if !system.isEmpty { body["system"] = system }

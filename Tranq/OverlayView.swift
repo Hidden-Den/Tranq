@@ -66,6 +66,8 @@ struct OverlayView: View {
             ProcessingRow(text: String(localized: "Overlay.Recognizing"), reduceMotion: reduceMotion)
         case .cleaning:
             ProcessingRow(text: String(localized: "Очистка"), reduceMotion: reduceMotion)
+        case .editing:
+            ProcessingRow(text: String(localized: "Правка"), reduceMotion: reduceMotion)
         case .result(let result):
             // Имя правила обычно и есть имя приложения: дважды одно и то же не пишется
             ResultRow(result: result, showsApp: content.rule.isEmpty)

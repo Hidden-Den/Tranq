@@ -29,6 +29,7 @@ Speech is recognized on-device by Sber's **GigaAM v4**; audio never leaves your 
 - **Speech cleanup** that keeps the speaker's words. If the model drops a number or invents a word, a validator inserts the text without its edits.
 - **Long dictations** are cleaned in chunks and inserted as paragraphs.
 - **Three processing options:** a local model picked for your Mac's memory; OpenRouter, OpenAI, Anthropic, DeepSeek or Ollama; any OpenAI-compatible corporate gateway.
+- **Voice editing of selected text**: select it, hold Shift with the dictation key and say what to change. You see the result before it replaces the original.
 - **Per-app and per-site tone rules**, for example a business tone for work email.
 - **Term dictionary** with built-in packs and your own words. It learns from your edits.
 - **Insertion under the cursor** in any app, toggle or push-to-talk.

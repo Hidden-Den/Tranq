@@ -38,6 +38,20 @@ enum OverlayPlacement {
         return CGRect(origin: CGPoint(x: x, y: y), size: size)
     }
 
+    /// Место окна с результатом правки: там же, где окошко диктовки. Если оно закрыло бы выделенный текст,
+    /// встаёт над ним, а когда сверху тесно — под ним.
+    static func cardRect(size: CGSize, position: OverlayPosition, screen: ScreenGeometry, window: CGRect?, selection: CGRect?) -> CGRect {
+        let usual = hudRect(size: size, position: position, screen: screen, window: window)
+        guard let selection, usual.intersects(selection) else { return usual }
+        let area = screen.visibleFrame
+        var moved = usual
+        moved.origin.y = selection.maxY + topGap
+        if moved.maxY <= area.maxY { return moved }
+        moved.origin.y = selection.minY - topGap - size.height
+        // Выделение на весь экран: закрыть его всё равно придётся
+        return moved.minY >= area.minY ? moved : usual
+    }
+
     /// Окно доходит до нижнего и боковых краёв экрана и не ниже строки меню.
     static func fillsScreen(_ window: CGRect, _ screen: ScreenGeometry) -> Bool {
         window.minX <= screen.frame.minX + 1 && window.maxX >= screen.frame.maxX - 1
