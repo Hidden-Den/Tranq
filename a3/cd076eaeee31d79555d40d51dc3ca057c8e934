@@ -1,0 +1,31 @@
+README.md
+  s_26b1bba1ef5721::t_b0b34df3e4b6c0 96
+  s_26b1bba1ef5721::t_d2fdd287952b95 53,83,94,103,111,115,125,127,144,156,170,192,208,212,267,285,289,314,316-318,322-326,328-331
+docs/faq.md
+  s_26b1bba1ef5721::t_d2fdd287952b95 23-24,33
+docs/privacy.md
+  s_26b1bba1ef5721::t_d2fdd287952b95 34,50
+docs/mcp.md
+  s_26b1bba1ef5721::t_6bba69af4f9636 17,19,21,25
+  s_26b1bba1ef5721::t_d2fdd287952b95 13
+Tranq.xcodeproj/project.pbxproj
+  s_26b1bba1ef5721::t_d2fdd287952b95 472,502
+CHANGELOG.md
+  s_26b1bba1ef5721::t_d2fdd287952b95 5-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a3cd076eaeee31d79555d40d51dc3ca057c8e934",
+  "prompts": {},
+  "sessions": {
+    "s_26b1bba1ef5721": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8201fc5a-c0c1-49a4-ae4d-4ee88aff7db9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
