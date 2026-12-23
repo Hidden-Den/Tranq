@@ -1,0 +1,79 @@
+Tranq/GroundingValidator.swift
+  s_46f68596615c23::t_e526beb28b26fe 451,467-476
+  s_46f68596615c23::t_68822afe55957b 477-478
+Tranq/ThoughtSynthesizer.swift
+  s_46f68596615c23::t_e526beb28b26fe 52,56,74,86,92-93,97,104-105,116-136,176-186
+  s_46f68596615c23::t_c68796d9da19f0 187-195
+Tranq/CleanupBackends.swift
+  s_46f68596615c23::t_e526beb28b26fe 7-11,47-48
+Tranq/EditableTextView.swift
+  s_46f68596615c23::t_e526beb28b26fe 71-73
+Tranq/HistoryNoteView.swift
+  s_46f68596615c23::t_e526beb28b26fe 7,100,148
+docs/eval.md
+  s_46f68596615c23::t_8d4061f6cb4b41 85
+  s_46f68596615c23::t_46ddf0357ec3eb 75-84,86-88
+scripts/build-transcribe-cli.sh
+  s_46f68596615c23::t_c003d2ccbabbab 1-44
+Tranq/ContentView.swift
+  s_46f68596615c23::t_e526beb28b26fe 390-392,396-400,639-650,671-674
+  s_46f68596615c23::t_a8d5a4630d2164 675
+Tranq/LocalLLMServer.swift
+  s_46f68596615c23::t_e526beb28b26fe 22-28,220-221
+Tranq/Privacy/HistoryExport.swift
+  s_46f68596615c23::t_e526beb28b26fe 62-65
+Tranq/Privacy/HistoryLockSystemMonitor.swift
+  s_46f68596615c23::t_e526beb28b26fe 4,13-14,19,21,24,39-46,95-113
+  s_46f68596615c23::t_2a99cc485ab5fe 114
+Tranq/TranqApp.swift
+  s_46f68596615c23::t_e526beb28b26fe 83-84
+TranqTests/OverlaySnapshotTests.swift
+  s_46f68596615c23::t_e526beb28b26fe 28
+Tranq/AudioCapture.swift
+  s_46f68596615c23::t_e526beb28b26fe 212,214,238-242,270-277,279-293,298
+TranqTests/Privacy/HistoryLockCoordinatorTests.swift
+  s_46f68596615c23::t_afcd9b1d0a156c 89-106
+Tranq/Localizable.xcstrings
+  s_46f68596615c23::t_e526beb28b26fe 4999-5014
+TranqTests/Privacy/HistoryStoreLockTests.swift
+  s_46f68596615c23::t_afcd9b1d0a156c 7,76-164
+  s_46f68596615c23::t_99083bab1ce703 165
+TranqTests/SpokenTermTests.swift
+  s_46f68596615c23::t_afcd9b1d0a156c 31-54
+Tranq/DictationOverlay.swift
+  s_46f68596615c23::t_e526beb28b26fe 59-61
+Tranq/Privacy/HistoryLockCoordinator.swift
+  s_46f68596615c23::t_e526beb28b26fe 167
+Tranq/HistoryStore.swift
+  s_46f68596615c23::t_e526beb28b26fe 23-29,100-102,121,125,153-154,187-188,334-357,361,371-373,535
+Tranq/Privacy/HistoryLock.swift
+  s_46f68596615c23::t_e526beb28b26fe 5-6,71-72
+  s_46f68596615c23::t_c51b2439faea52 73
+Tranq/CleanupTelemetry.swift
+  s_46f68596615c23::t_e526beb28b26fe 50-55,58-60,83-87
+Tranq/CleanupModels.swift
+  s_46f68596615c23::t_e526beb28b26fe 117-120,129-134
+TranqTests/ChunkedCleanupTests.swift
+  s_46f68596615c23::t_afcd9b1d0a156c 27-57,156-209
+  s_46f68596615c23::t_cfa386ea5dee31 210
+TranqTests/DictationOverlayTests.swift
+  s_46f68596615c23::t_afcd9b1d0a156c 174-217
+scripts/eval-asr.py
+  s_46f68596615c23::t_7041ea946774cf 6-8,139-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f27f76bebc197023f8800ba6c35c8225be2a1e22",
+  "prompts": {},
+  "sessions": {
+    "s_46f68596615c23": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7fabdc9-51d3-4d07-b759-30a4880406af",
+        "model": "unknown"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
