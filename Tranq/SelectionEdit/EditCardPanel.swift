@@ -44,16 +44,30 @@ final class EditCardPanel: NSPanel {
     }
 }
 
+/// Размер окна задаёт только `EditCardPresenter`: собственные ограничения SwiftUI не дали бы ему измениться.
+final class EditCardHostingView: NSHostingView<EditCardView> {
+    required init(rootView: EditCardView) {
+        super.init(rootView: rootView)
+        sizingOptions = []
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) не используется") }
+
+    /// Окно могло потерять клавиатуру: первый щелчок всё равно нажимает кнопку.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 /// Показывает окно с результатом и следит за его размером. Одновременно открыто одно.
 @MainActor
 final class EditCardPresenter {
     static let shared = EditCardPresenter()
 
-    private var panel: EditCardPanel?
-    private var model: EditCardModel?
+    private(set) var panel: EditCardPanel?
+    private(set) var model: EditCardModel?
     private var subscription: AnyCancellable?
 
-    func present(_ proposal: EditProposal, replace: @escaping (String) async -> Bool, onClose: @escaping (EditOutcome) -> Void) {
+    /// `isShown` выключают тесты: окно собирается и меняет размер, но на экране не появляется.
+    func present(_ proposal: EditProposal, isShown: Bool = true, replace: @escaping (String) async -> Bool, onClose: @escaping (EditOutcome) -> Void) {
         dismiss()
         let model = EditCardModel(proposal: proposal, replace: replace) { [weak self] outcome in
             self?.tearDown()
@@ -65,12 +79,12 @@ final class EditCardPresenter {
         model.setVisible = { [weak panel] visible in
             if visible { panel?.makeKeyAndOrderFront(nil) } else { panel?.orderOut(nil) }
         }
-        place(text: model.text)
+        place()
         // Новое значение публикуется до записи в свойство, поэтому берётся из события
-        subscription = model.$text.combineLatest(model.$showsOriginal).dropFirst().sink { [weak self] text, showsOriginal in
-            self?.resize(text: showsOriginal ? proposal.selection.text : text)
+        subscription = model.$text.dropFirst().sink { [weak self] text in
+            self?.resize(text: text)
         }
-        panel.makeKeyAndOrderFront(nil)
+        if isShown { panel.makeKeyAndOrderFront(nil) }
     }
 
     /// Новая запись: окно закрывается, результат уходит в историю.
@@ -94,7 +108,7 @@ final class EditCardPresenter {
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.appearance = NSApp.effectiveAppearance
-        panel.contentView = NSHostingView(rootView: EditCardView(model: model))
+        panel.contentView = EditCardHostingView(rootView: EditCardView(model: model))
         panel.initialFirstResponder = nil
         panel.onReturn = { [weak model] in model?.confirm() }
         panel.onEscape = { [weak model] in model?.cancel() }
@@ -109,9 +123,9 @@ final class EditCardPresenter {
 
     /// Высота идёт за текстом, а место остаётся: окно могли передвинуть.
     private func resize(text: String) {
-        guard let panel else { return }
+        guard let panel, let model else { return }
         var frame = panel.frame
-        let height = EditCardMetrics.height(text)
+        let height = EditCardMetrics.height(text, model.proposal.selection.text)
         guard height != frame.height else { return }
         if AppPreferences.shared.overlayPosition == .top { frame.origin.y -= height - frame.height }
         frame.size.height = height
@@ -119,14 +133,15 @@ final class EditCardPresenter {
         panel.invalidateShadow()
     }
 
-    private func place(text: String) {
-        guard let panel, let selection = model?.proposal.selection else { return }
+    private func place() {
+        guard let panel, let model else { return }
+        let selection = model.proposal.selection
         let window = WindowHighlightManager.focusedWindowRect()
         let screens = NSScreen.screens
         let index = OverlayPlacement.screenIndex(for: selection.bounds ?? window, among: screens.map(\.frame))
         guard let screen = index.map({ screens[$0] }) ?? NSScreen.main ?? screens.first else { return }
         let frame = OverlayPlacement.cardRect(
-            size: CGSize(width: EditCardMetrics.width, height: EditCardMetrics.height(text)),
+            size: CGSize(width: EditCardMetrics.width, height: EditCardMetrics.height(model.text, selection.text)),
             position: AppPreferences.shared.overlayPosition,
             screen: ScreenGeometry(frame: screen.frame, visibleFrame: screen.visibleFrame, notchHeight: screen.safeAreaInsets.top),
             window: window,

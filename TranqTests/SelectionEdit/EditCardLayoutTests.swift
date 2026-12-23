@@ -20,7 +20,7 @@ struct EditCardLayoutTests {
         let panel = EditCardPresenter.shared.makePanel(model)
         for (isOriginal, shown) in [(false, text), (true, Self.typoOld), (false, text)] {
             model.showsOriginal = isOriginal
-            panel.setFrame(CGRect(x: 0, y: 0, width: EditCardMetrics.width, height: EditCardMetrics.height(shown)), display: false)
+            panel.setFrame(CGRect(x: 0, y: 0, width: EditCardMetrics.width, height: EditCardMetrics.height(text, Self.typoOld)), display: false)
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
             let host = try #require(panel.contentView)
             host.layoutSubtreeIfNeeded()
@@ -35,5 +35,37 @@ struct EditCardLayoutTests {
             #expect(container.size.width == EditCardMetrics.textWidth)
             #expect(copies > 2 && !isOriginal ? needed > scroll.frame.height : needed <= scroll.frame.height + 1)
         }
+    }
+
+    /// Переключение туда и обратно показывает нужный текст и не двигает окно.
+    @Test func switchingToOriginalDoesNotMoveTheCard() throws {
+        let presenter = EditCardPresenter()
+        presenter.present(.init(selection: .init(text: Self.old, target: .init(pid: 1, bundleIdentifier: nil, appName: "Т")), command: "к", result: Self.new),
+                          isShown: false, replace: { _ in false }, onClose: { _ in })
+        let panel = try #require(presenter.panel), model = try #require(presenter.model)
+        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)); panel.contentView?.layoutSubtreeIfNeeded() }
+        func find(_ view: NSView) -> EditTextView? { (view as? EditTextView) ?? view.subviews.lazy.compactMap(find).first }
+        settle()
+        let start = panel.frame
+        #expect(start.height == EditCardMetrics.height(Self.new, Self.old))
+        for isOriginal in [true, false, true, false] {
+            model.showsOriginal = isOriginal
+            settle()
+            #expect(find(try #require(panel.contentView))?.string == (isOriginal ? Self.old : Self.new))
+            #expect(panel.frame == start)
+        }
+        // Человек дописывает длинный текст: окно растёт вместе с ним
+        model.text = Self.old + "\n\n" + Self.old
+        settle()
+        #expect(panel.frame.height == EditCardMetrics.height(model.text, Self.old))
+        #expect(panel.contentView?.frame.height == panel.frame.height)
+        model.cancel()
+    }
+
+    @Test func firstClickReachesTheButtons() {
+        let model = EditCardModel(proposal: .init(selection: .init(text: "а", target: .init(pid: 1, bundleIdentifier: nil, appName: "Т")), command: "к", result: "б"),
+                                  replace: { _ in false }, onClose: { _ in })
+        let panel = EditCardPresenter.shared.makePanel(model)
+        #expect(panel.contentView?.acceptsFirstMouse(for: nil) == true)
     }
 }

@@ -19,8 +19,13 @@ enum EditCardMetrics {
         return min(max(measured.rounded(.up), lineHeight), maxTextHeight)
     }
 
-    static func height(_ text: String) -> CGFloat {
-        padding * 2 + headerHeight + textHeight(text) + textInset.height * 2 + footerHeight
+    /// Высота по более длинному из двух текстов: при переключении на исходный окно не двигается.
+    static func bodyHeight(_ text: String, _ original: String) -> CGFloat {
+        max(textHeight(text), textHeight(original)) + textInset.height * 2
+    }
+
+    static func height(_ text: String, _ original: String) -> CGFloat {
+        padding * 2 + headerHeight + bodyHeight(text, original) + footerHeight
     }
 }
 
@@ -50,8 +55,6 @@ enum EditTextStyle {
 struct EditCardView: View {
     @ObservedObject var model: EditCardModel
 
-    private var shownText: String { model.showsOriginal ? model.proposal.selection.text : model.text }
-
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
@@ -59,17 +62,8 @@ struct EditCardView: View {
                     .font(.ui(.footnote, weight: .medium))
                     .foregroundColor(.uiMidGray)
                 Spacer(minLength: 0)
-                Button(action: { model.showsOriginal.toggle() }) {
-                    Text("Исходный")
-                        .font(.ui(.footnote, weight: .medium))
-                        .foregroundColor(model.showsOriginal ? .uiInk : .uiMidGray)
-                        .padding(.horizontal, 9)
-                        .frame(height: 26)
-                        .background(shape(9).fill(model.showsOriginal ? Color.uiSelection : .clear))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(model.showsOriginal ? .isSelected : [])
+                tab("Итог", isOriginal: false)
+                tab("Исходный", isOriginal: true)
             }
             .padding(.leading, 8)
             .padding(.trailing, 4)
@@ -77,7 +71,7 @@ struct EditCardView: View {
 
             EditCardText(model: model)
                 .frame(width: EditCardMetrics.width - EditCardMetrics.padding * 2,
-                       height: EditCardMetrics.textHeight(shownText) + EditCardMetrics.textInset.height * 2)
+                       height: EditCardMetrics.bodyHeight(model.text, model.proposal.selection.text))
                 .clipShape(shape(OverlayMetrics.bodyRadius))
                 .background(shape(OverlayMetrics.bodyRadius).fill(Color.uiPanel))
                 .overlay(shape(OverlayMetrics.bodyRadius).strokeBorder(Color.uiHairline, lineWidth: 1))
@@ -127,6 +121,22 @@ struct EditCardView: View {
         .frame(width: EditCardMetrics.width)
         .background(shape(OverlayMetrics.frameRadius).fill(Color.uiWindow))
         .overlay(shape(OverlayMetrics.frameRadius).strokeBorder(Color.uiHairline, lineWidth: 1))
+    }
+
+    /// Повторное нажатие оставляет выбранное: двойной щелчок не возвращает назад.
+    private func tab(_ title: LocalizedStringKey, isOriginal: Bool) -> some View {
+        let isSelected = model.showsOriginal == isOriginal
+        return Button(action: { model.showsOriginal = isOriginal }) {
+            Text(title)
+                .font(.ui(.footnote, weight: .medium))
+                .foregroundColor(isSelected ? .uiInk : .uiMidGray)
+                .padding(.horizontal, 9)
+                .frame(height: 26)
+                .background(shape(9).fill(isSelected ? Color.uiSelection : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func shape(_ radius: CGFloat) -> RoundedRectangle {
