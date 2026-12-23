@@ -1,0 +1,25 @@
+TranqTests/OverlaySnapshotTests.swift
+  s_bb37952e1099f3::t_7689066662b145 57-82
+Tranq/Localizable.xcstrings
+  s_bb37952e1099f3::t_7689066662b145 5286-5317
+Tranq/Settings/DictationSettingsSection.swift
+  s_bb37952e1099f3::t_7689066662b145 170-171
+TranqTests/WindowHighlightTests.swift
+  s_bb37952e1099f3::t_87fe36af95d884 248-249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d14e0e77281164645faea2bc1329a17dfa215630",
+  "prompts": {},
+  "sessions": {
+    "s_bb37952e1099f3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23e46e6b-2c64-49fa-b2aa-4087593bca30",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
