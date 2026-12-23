@@ -2,6 +2,46 @@ import SwiftUI
 import AVFoundation
 import AppKit
 
+/// Возвращает окно Tranq вперёд, когда доступ выдан. Без значка в Dock программа для macOS фоновая:
+/// после системного запроса фокус к ней не возвращается, и через `⌘Tab` её не найти.
+/// Только с главного потока.
+final class PermissionReturn {
+    private let interval: TimeInterval
+    private let attempts: Int
+    private let isWindowOpen: () -> Bool
+    private let bringBack: () -> Void
+    private var timer: Timer?
+
+    init(interval: TimeInterval = 1, attempts: Int = 180,
+         isWindowOpen: @escaping () -> Bool = { MainWindowController.shared.isMainWindowOnScreen },
+         bringBack: @escaping () -> Void = { MainWindowController.shared.showMainWindow() }) {
+        self.interval = interval
+        self.attempts = attempts
+        self.isWindowOpen = isWindowOpen
+        self.bringBack = bringBack
+    }
+
+    /// Ждёт доступа, который выдают в системных настройках: о нём macOS не сообщает.
+    /// Новое ожидание заменяет прежнее, через три минуты оно прекращается само.
+    func wait(for isGranted: @escaping () -> Bool, onGranted: @escaping () -> Void = {}) {
+        timer?.invalidate()
+        var left = attempts
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] timer in
+            left -= 1
+            let granted = isGranted()
+            if granted || left <= 0 { timer.invalidate() }
+            guard granted else { return }
+            onGranted()
+            self?.now()
+        }
+    }
+
+    /// Закрытое окно само не открывается.
+    func now() {
+        if isWindowOpen() { bringBack() }
+    }
+}
+
 class PermissionManager: ObservableObject {
     static let shared = PermissionManager()
     
@@ -14,6 +54,8 @@ class PermissionManager: ObservableObject {
         }
     }
     
+    private let windowReturn = PermissionReturn()
+
     var canContinue: Bool {
         return isMicGranted
     }
@@ -49,6 +91,8 @@ class PermissionManager: ObservableObject {
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             DispatchQueue.main.async {
                 self.isMicGranted = granted
+                // И после отказа: иначе окно с объяснением остаётся позади
+                self.windowReturn.now()
             }
         }
     }
@@ -61,6 +105,7 @@ class PermissionManager: ObservableObject {
             if !isMicGranted,
                let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
                 NSWorkspace.shared.open(url)
+                windowReturn.wait(for: { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }) { [weak self] in self?.checkPermissions() }
             }
             return
         }
@@ -87,6 +132,7 @@ class PermissionManager: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
+        windowReturn.wait(for: { AXIsProcessTrusted() }) { [weak self] in self?.checkPermissions() }
     }
     
     func completeOnboarding() {

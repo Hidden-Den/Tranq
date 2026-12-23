@@ -127,14 +127,14 @@ final class LocalLLMServer {
     }
 
     /// Чат-запрос к загруженной модели. `.failed`, если сервер не готов или не ответил вовремя.
-    func complete(system: String, user: String, modelPath: String, timeout: TimeInterval) async -> LocalCompletion {
+    func complete(system: String, user: String, modelPath: String, timeout: TimeInterval, maxTokens: Int? = nil) async -> LocalCompletion {
         let endpoint: (port: UInt16, key: String)? = queue.sync {
             startIfNeededLocked(modelPath: modelPath)
             scheduleIdleStopLocked()
             guard state == .ready else { return nil }
             return (port, apiKey)
         }
-        return await send(endpoint: endpoint, system: system, user: user, timeout: timeout)
+        return await send(endpoint: endpoint, system: system, user: user, timeout: timeout, maxTokens: maxTokens ?? Self.maxTokens)
     }
 
     /// Как `complete`, но ничего не запускает и не переключает: только готовый сервер с этой же моделью.
@@ -144,11 +144,11 @@ final class LocalLLMServer {
             scheduleIdleStopLocked()
             return (port, apiKey)
         }
-        if case .text(let text) = await send(endpoint: endpoint, system: system, user: user, timeout: timeout) { return text }
+        if case .text(let text) = await send(endpoint: endpoint, system: system, user: user, timeout: timeout, maxTokens: Self.maxTokens) { return text }
         return nil
     }
 
-    private func send(endpoint: (port: UInt16, key: String)?, system: String, user: String, timeout: TimeInterval) async -> LocalCompletion {
+    private func send(endpoint: (port: UInt16, key: String)?, system: String, user: String, timeout: TimeInterval, maxTokens: Int) async -> LocalCompletion {
         guard let endpoint, let url = URL(string: "http://127.0.0.1:\(endpoint.port)/v1/chat/completions") else { return .failed }
 
         var request = URLRequest(url: url, timeoutInterval: timeout)
@@ -161,7 +161,7 @@ final class LocalLLMServer {
                 ["role": "user", "content": user]
             ],
             "temperature": 0,
-            "max_tokens": Self.maxTokens,
+            "max_tokens": maxTokens,
             "stream": false,
             // Qwen 3 и производные иначе тратят токены на рассуждения
             "chat_template_kwargs": ["enable_thinking": false]
@@ -178,7 +178,7 @@ final class LocalLLMServer {
             switch completion {
             case .text: break
             case .truncated:
-                AppLogger.shared.warn("LocalLLM", "Ответ обрезан по лимиту длины", details: "max_tokens \(Self.maxTokens)")
+                AppLogger.shared.warn("LocalLLM", "Ответ обрезан по лимиту длины", details: "max_tokens \(maxTokens)")
             case .failed:
                 AppLogger.shared.warn("LocalLLM", "llama-server вернул неожиданный ответ")
             }

@@ -75,10 +75,42 @@ extension OverlayResult {
     }
 }
 
+extension OverlayResult {
+    /// Правка выделенного не началась.
+    static func editRefused(_ refusal: EditRefusal) -> OverlayResult {
+        let title: String
+        var detail: String?
+        switch refusal {
+        case .nothingSelected: title = String(localized: "Выделите текст")
+        case .secureInput: title = String(localized: "Защищенный ввод")
+        case .noAccess: (title, detail) = (String(localized: "Нет доступа"), String(localized: "Разрешите в настройках"))
+        case .tooLong: title = String(localized: "Текст слишком длинный")
+        case .notConfigured: title = String(localized: "Модель не настроена")
+        case .unreadable: (title, detail) = (String(localized: "Выделение не читается"), String(localized: "Попробуйте ещё раз"))
+        }
+        return .init(kind: .failure, title: title, detail: detail, duration: noteDuration)
+    }
+
+    static var commandNotRecognized: OverlayResult {
+        .init(kind: .failure, title: String(localized: "Команда не распознана"), duration: noteDuration)
+    }
+
+    static var editFailed: OverlayResult {
+        .init(kind: .failure, title: String(localized: "Не удалось исправить"),
+              detail: String(localized: "Исходный текст на месте"), duration: noteDuration)
+    }
+
+    static var replaced: OverlayResult {
+        .init(kind: .success, title: String(localized: "Заменено"), detail: String(localized: "⌘Z вернёт"), duration: noteDuration)
+    }
+}
+
 enum OverlayPhase: Equatable {
     case recording
     case recognizing
     case cleaning
+    /// Модель выполняет команду над выделенным.
+    case editing
     case result(OverlayResult)
 }
 
@@ -142,6 +174,13 @@ final class DictationOverlay: ObservableObject {
     func setRule(_ rule: String, for session: Int) {
         guard isCurrent(session), isVisible, content.rule != rule else { return }
         content.rule = rule
+    }
+
+    /// Показывает итог, когда окошко уже закрыто: правка закончилась в своём окне.
+    func announce(_ result: OverlayResult, rule: String) {
+        session += 1
+        display(OverlayContent(phase: .result(result), rule: rule))
+        hideLater(after: result.duration, session: session)
     }
 
     func advance(to phase: OverlayPhase, for session: Int) {

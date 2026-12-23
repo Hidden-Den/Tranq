@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import ApplicationServices
 
 protocol AudioRecording: AnyObject {
     func start(onMeter: @escaping (_ powerDb: Float, _ elapsed: TimeInterval) -> Void) -> Bool
@@ -32,6 +33,28 @@ struct DictationEnvironment {
             DispatchQueue.main.async { completion(result) }
         }
     }
+    // Правка выделенного
+    /// Почему правку нельзя начать, ещё до чтения выделения.
+    var editRefusal: () -> EditRefusal? = {
+        if !AXIsProcessTrusted() { return .noAccess }
+        return SelectionEditor.configuredBackend() == nil ? .notConfigured : nil
+    }
+    var readSelection: @MainActor (FocusSnapshot) async -> Result<SelectedText, EditRefusal> = { await SelectionService().read($0) }
+    var recognizeCommand: (URL, TimeInterval) async -> String? = { url, duration in
+        await withCheckedContinuation { continuation in
+            TranscriptionPipeline.shared.recognizeCommand(url: url, duration: duration) { continuation.resume(returning: $0) }
+        }
+    }
+    var edit: (_ text: String, _ command: String) async throws -> String = { text, command in
+        guard let backend = SelectionEditor.configuredBackend() else { throw CleanupBackendError.unavailable }
+        return try await SelectionEditor.edit(text, command: command, backend: backend)
+    }
+    var presentEdit: @MainActor (EditProposal, @escaping (EditOutcome) -> Void) -> Void = { proposal, onClose in
+        EditCardPresenter.shared.present(proposal, replace: { await SelectionService().replace(proposal.selection, with: $0) }, onClose: onClose)
+    }
+    var dismissEdit: @MainActor () -> Void = { EditCardPresenter.shared.dismiss() }
+    var copy: (String) -> Void = { InsertionService.shared.copyToPasteboard(text: $0, markTransient: false) }
+
     var beginHighlight: () -> Void = { WindowHighlightManager.beginTracking() }
     var pinHighlight: (pid_t) -> Void = { WindowHighlightManager.pinTracking(to: $0) }
     var endHighlight: () -> Void = { WindowHighlightManager.endTracking() }

@@ -22,6 +22,8 @@ public class NativeHotKeyManager {
 
     private var hotKeyRef: EventHotKeyRef?
     static let plainHotKeyID: UInt32 = 1
+    private var editHotKeyRef: EventHotKeyRef?
+    static let editHotKeyID: UInt32 = 2
     private var eventHandlerRef: EventHandlerRef?
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -34,6 +36,21 @@ public class NativeHotKeyManager {
 
     public var onHotKeyPressed: (() -> Void)?
     public var onHotKeyReleased: (() -> Void)?
+    /// Модификатор правки нажат сразу после клавиши диктовки: начатая запись становится командой.
+    var onEditModifierPressed: (() -> Void)?
+    /// Относится к текущему вызову `onHotKeyPressed`: клавиша нажата вместе с модификатором правки.
+    private(set) var isEditPress = false
+    /// Сколько после клавиши диктовки ещё учитывается модификатор. Дольше — человек уже диктует.
+    static let editModifierWindow: TimeInterval = 0.4
+    /// До какого момента ждать модификатор; пусто, если уже учтён или запись началась как правка.
+    private var editModifierDeadline: Date?
+    /// Часы. Тесты подменяют, чтобы не ждать.
+    var now: () -> Date = Date.init
+
+    private var editModifier: EditModifier {
+        EditModifier.effective(AppPreferences.editModifier(in: AppEnvironment.defaults), for: trigger)
+    }
+
     public var isExternalRecordingActive: (() -> Bool)?
 
     private init() {
@@ -43,8 +60,12 @@ public class NativeHotKeyManager {
         ]
         InstallEventHandler(GetApplicationEventTarget(), { (_, eventRef, _) -> OSStatus in
             guard let eventRef else { return noErr }
+            var id = EventHotKeyID()
+            GetEventParameter(eventRef, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
             switch GetEventKind(eventRef) {
-            case UInt32(kEventHotKeyPressed): NativeHotKeyManager.shared.handleCarbonHotKey(pressed: true)
+            case UInt32(kEventHotKeyPressed):
+                NativeHotKeyManager.shared.handleCarbonHotKey(pressed: true, isEdit: id.id == NativeHotKeyManager.editHotKeyID)
             case UInt32(kEventHotKeyReleased): NativeHotKeyManager.shared.handleCarbonHotKey(pressed: false)
             default: break
             }
@@ -148,6 +169,7 @@ public class NativeHotKeyManager {
                 return false
             } else {
                 AppLogger.shared.info("HotKey", "Горячая клавиша зарегистрирована", details: trigger.displayName)
+                registerEditCombination(keyCode: kCode, modifiers: mods, for: trigger)
                 return true
             }
         case .singleModifier(let key):
@@ -155,8 +177,20 @@ public class NativeHotKeyManager {
         }
     }
 
+    /// Второе сочетание, с модификатором правки. Занятое другой программой не мешает диктовке.
+    private func registerEditCombination(keyCode: UInt32, modifiers: UInt32, for trigger: HotKeyTrigger) {
+        let modifier = EditModifier.effective(AppPreferences.editModifier(in: AppEnvironment.defaults), for: trigger)
+        guard modifier != .off else { return }
+        let id = EventHotKeyID(signature: OSType(0x474C534B), id: Self.editHotKeyID)
+        let status = RegisterEventHotKey(keyCode, modifiers | modifier.carbonFlag, id, GetApplicationEventTarget(), 0, &editHotKeyRef)
+        if status != noErr {
+            AppLogger.shared.warn("HotKey", "Сочетание правки выделенного занято", details: "status \(status)")
+        }
+    }
+
     /// Нажатие или отпускание зарегистрированного сочетания Carbon.
-    func handleCarbonHotKey(pressed: Bool) {
+    func handleCarbonHotKey(pressed: Bool, isEdit: Bool = false) {
+        isEditPress = pressed && isEdit
         if pressed {
             onHotKeyPressed?()
         } else {
@@ -298,15 +332,25 @@ public class NativeHotKeyManager {
                 let eventKeyCode = UInt32(event.getIntegerValueField(.keyboardEventKeycode))
                 if key == .fn || eventKeyCode == key.rawValue || (event.flags.rawValue & key.deviceMask) != 0 {
                     isModifierActive = true
+                    let modifier = editModifier
+                    let isEdit = modifier != .off && event.flags.contains(modifier.flag)
+                    editModifierDeadline = modifier == .off || isEdit ? nil : now().addingTimeInterval(Self.editModifierWindow)
                     dispatchToMain { [weak self] in
+                        self?.isEditPress = isEdit
                         self?.onHotKeyPressed?()
                     }
                 }
             } else {
                 isModifierActive = false
+                editModifierDeadline = nil
                 dispatchToMain { [weak self] in
                     self?.onHotKeyReleased?()
                 }
+            }
+        } else if isDown, let deadline = editModifierDeadline, event.flags.contains(editModifier.flag) {
+            editModifierDeadline = nil
+            if now() <= deadline {
+                dispatchToMain { [weak self] in self?.onEditModifierPressed?() }
             }
         }
 
@@ -317,6 +361,10 @@ public class NativeHotKeyManager {
         if let ref = hotKeyRef {
             UnregisterEventHotKey(ref)
             hotKeyRef = nil
+        }
+        if let ref = editHotKeyRef {
+            UnregisterEventHotKey(ref)
+            editHotKeyRef = nil
         }
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: false)

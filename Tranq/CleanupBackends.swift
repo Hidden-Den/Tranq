@@ -44,8 +44,16 @@ struct ExternalBackend: CleanupBackend {
     /// Сессия запроса. Подмена нужна тестам: они отдают поток без сети, своей сессией,
     /// не трогая общую регистрацию URLProtocol, глобальную на весь процесс.
     var session: URLSession = .shared
+    /// Что отправляется: речь для очистки или готовый запрос правки.
+    var format: Format = .transcript
     /// Трёхминутная диктовка это четыре куска. Больше одновременных запросов шлюзы режут кодом 429.
     var maxParallelPieces: Int { 4 }
+
+    enum Format {
+        case transcript
+        /// Запрос уходит как есть, а обрыв по лимиту длины считается сбоем: половиной текста заменять нельзя.
+        case edit
+    }
 
     func complete(system: String, user: String, deadlines: CleanupDeadlines) async throws -> String {
         do {
@@ -118,7 +126,11 @@ struct ExternalBackend: CleanupBackend {
     }
 
     private func stream(system: String, user: String, progress: StreamProgress) async throws -> String {
-        let request = try ChatRequestBuilder.streamRequest(config: config, system: system, user: "<transcript>\(user)</transcript>")
+        let request = try ChatRequestBuilder.streamRequest(
+            config: config, system: system,
+            user: format == .edit ? user : "<transcript>\(user)</transcript>",
+            maxTokens: format == .edit ? SelectionEditor.maxTokens : 1024
+        )
 
         let store: CleanupTelemetry
         if let telemetry { store = telemetry } else { store = await CleanupTelemetry.shared }
@@ -133,6 +145,7 @@ struct ExternalBackend: CleanupBackend {
             var usage = UsageAccumulator()
             var gotFirstToken = false
             for try await line in bytes.lines {
+                if format == .edit, Self.isCutByLength(line) { throw CleanupBackendError.truncated }
                 switch Self.parseStreamLine(line) {
                 case .skip: continue
                 case .done: break
@@ -217,6 +230,15 @@ extension ExternalBackend {
         }
         // У последнего куска OpenAI массив choices пуст, у Anthropic usage лежит в message_start и message_delta
         return usageEvent(in: json) ?? .skip
+    }
+
+    /// Провайдер оборвал ответ по лимиту длины: формат OpenAI или Anthropic.
+    static func isCutByLength(_ line: String) -> Bool {
+        guard line.hasPrefix("data: "), line.contains("_reason\""),
+              let json = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(6).utf8)) as? [String: Any] else { return false }
+        let choice = (json["choices"] as? [[String: Any]])?.first
+        return choice?["finish_reason"] as? String == "length"
+            || (json["delta"] as? [String: Any])?["stop_reason"] as? String == "max_tokens"
     }
 
     /// Расход из строки потока независимо от того, есть ли в ней текст.

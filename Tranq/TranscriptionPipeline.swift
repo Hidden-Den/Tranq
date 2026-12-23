@@ -73,6 +73,19 @@ final class TranscriptionPipeline {
         }
     }
 
+    /// Только слова: команда правки не проходит очистку и не попадает в журнал диктовок.
+    /// Пусто, если речи не нашлось. Ответ на главном потоке.
+    func recognizeCommand(url: URL, duration: TimeInterval, completion: @escaping (String?) -> Void) {
+        queue.async { [self] in
+            var command: String?
+            if case .success(let recognized) = recognize(.recording(url, duration: duration), progress: { _ in }) {
+                command = DictionaryStage.apply(recognized.rawText, noteId: UUID(), language: DictionaryLanguage.current).text
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            DispatchQueue.main.async { completion(command?.isEmpty == false ? command : nil) }
+        }
+    }
+
     // MARK: - Этап 1: распознавание
 
     private struct Recognized {
