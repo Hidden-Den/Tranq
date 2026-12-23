@@ -9,15 +9,8 @@ public enum VoiceEngine: String, CaseIterable, Identifiable {
 
     public var title: String {
         switch self {
-        case .airGapped: return String(localized: "Air-Gapped")
-        case .external: return String(localized: "Внешний")
-        }
-    }
-
-    public var subtitle: String {
-        switch self {
-        case .airGapped: return String(localized: "100% оффлайн на Apple Silicon")
-        case .external: return String(localized: "Сервис по API из блока ИИ-провайдер")
+        case .airGapped: return String(localized: "На этом Mac")
+        case .external: return String(localized: "Сервис")
         }
     }
 }

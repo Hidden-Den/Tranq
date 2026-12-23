@@ -1,40 +1,25 @@
 import SwiftUI
 
-/// Телеметрия внешнего API в разделе провайдера: инструмент отладки.
-/// Свёрнута по умолчанию, состояние между запусками не хранится.
-struct TelemetryDisclosure: View {
+/// Расход внешнего API: запросы, токены и время ответа.
+struct UsageSheet: View {
     @ObservedObject private var telemetry = CleanupTelemetry.shared
     @ObservedObject private var provider = AIProviderStore.shared
-    @State private var isExpanded = false
 
     private static let recentCount = 5
 
     private var model: String { provider.config.model }
+    private var isEmpty: Bool { telemetry.records.isEmpty && telemetry.totals.isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Rectangle().fill(Color.uiHairline).frame(height: 1)
-
-            Button(action: { withAnimation(.easeInOut(duration: 0.15)) { isExpanded.toggle() } }) {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.ui(.micro, weight: .semibold))
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    Text("Телеметрия")
-                        .font(.ui(.footnote, weight: .medium))
-                    Spacer()
-                }
-                .foregroundColor(.uiMidGray)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if isExpanded { details }
+        SettingsSheet(title: "Расход", width: 480) {
+            if !isEmpty { UIOutlineButton(title: "Сбросить") { telemetry.reset() } }
+        } content: {
+            details
         }
     }
 
     @ViewBuilder private var details: some View {
-        if telemetry.records.isEmpty && telemetry.totals.isEmpty {
+        if isEmpty {
             Text("Пока нет запросов")
                 .font(.ui(.footnote))
                 .foregroundColor(.uiMidGray)
@@ -43,7 +28,6 @@ struct TelemetryDisclosure: View {
                 currentModel
                 allModels
                 recent
-                UIOutlineButton(title: "Сбросить") { telemetry.reset() }
             }
         }
     }

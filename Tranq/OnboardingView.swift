@@ -151,6 +151,7 @@ struct OnboardingView: View {
             }
             .padding(40)
         }
+        .environment(\.controlShape, .pill)
         .onReceive(timer) { _ in
             permissions.refreshPermissions()
         }

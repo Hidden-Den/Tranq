@@ -57,25 +57,12 @@ struct HistoryNoteView: View {
 
     var body: some View {
         // Запись лежит прямо на подложке: вторая карточка внутри неё дала бы двойную рамку
-        Group {
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                if let command = item.command {
-                    // Текстов до трёх: в верхней строке переключатель сжал бы дату
-                    HStack(spacing: 12) {
-                        Label(command, systemImage: "wand.and.stars")
-                            .font(.ui(.caption))
-                            .foregroundColor(.uiMidGray)
-                            .lineLimit(2)
-                        Spacer(minLength: 0)
-                        textPicker
-                    }
-                }
-                Divider().background(Color.uiHairline)
-                textArea
-                if playback.hasAudio(for: item.id) {
-                    playerRow
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            details
+            textArea
+            if playback.hasAudio(for: item.id) {
+                playerRow
             }
         }
         .onAppear { playback.prepare(for: item.id) }
@@ -86,26 +73,29 @@ struct HistoryNoteView: View {
     // MARK: - Строка управления
 
     private var header: some View {
-        let formatted = DateFormattingHelper.formatRussianDate(item.date)
-        let meta = [formatted.time, item.duration == "—" ? "" : item.duration]
+        let meta = [HistoryDate.time(of: item.date), item.duration == "—" ? "" : item.duration]
             .filter { !$0.isEmpty }
-            .joined(separator: " · ")
-        return HStack(alignment: .center, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(formatted.date)
-                    .font(.ui(.callout, weight: .bold))
+            .joined(separator: ", ")
+        return HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(HistoryDate.title(item.date))
+                    .font(.ui(.headline, weight: .semibold))
                     .foregroundColor(.uiInk)
-                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
                 if !meta.isEmpty {
                     Text(meta)
-                        .font(.ui(.caption))
-                        .foregroundColor(.uiMidGray)
-                        .lineLimit(1)
+                        .font(.ui(.footnote))
+                        .foregroundColor(.uiMute)
                 }
             }
-            Spacer(minLength: 12)
-            if item.command == nil { textPicker }
-            CopyFeedbackButton(textToCopy: visibleText)
+            .lineLimit(1)
+            Spacer(minLength: 8)
+            // В узком окне подпись кнопки уступает место дате
+            ViewThatFits(in: .horizontal) {
+                CopyFeedbackButton(textToCopy: visibleText)
+                CopyFeedbackButton(textToCopy: visibleText, isIconOnly: true)
+            }
+            .layoutPriority(-1)
             UIDropdownMenu(items: [
                 .action("Вставить ещё раз", icon: "arrow.uturn.forward") { pasteAgain() },
                 .divider,
@@ -114,13 +104,33 @@ struct HistoryNoteView: View {
                 Image(systemName: "ellipsis")
                     .font(.ui(.body, weight: .semibold))
                     .foregroundColor(.uiInk)
-                    .frame(width: 34, height: 34)
-                    .background(Color.uiPaper)
-                    .cornerRadius(UIRadius.lg)
-                    .overlay(RoundedRectangle(cornerRadius: UIRadius.lg).stroke(Color.uiHairline, lineWidth: 1))
+                    .frame(width: 30, height: 30)
+                    .contentShape(Rectangle())
             }
             .fixedSize()
             .help(String(localized: "Ещё"))
+            .accessibilityLabel(Text("Ещё"))
+        }
+    }
+
+    /// Переключатель текстов и команда. В узкой колонке команда встаёт под ним.
+    @ViewBuilder
+    private var details: some View {
+        if NoteText.available(for: item).count > 1 || item.command != nil {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { textPicker; commandLabel.fixedSize() }
+                VStack(alignment: .leading, spacing: 8) { textPicker; commandLabel }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var commandLabel: some View {
+        if let command = item.command {
+            Label(command, systemImage: "pencil")
+                .font(.ui(.footnote))
+                .foregroundColor(.uiMute)
+                .lineLimit(2)
         }
     }
 
@@ -128,12 +138,9 @@ struct HistoryNoteView: View {
     private var textPicker: some View {
         let texts = NoteText.available(for: item)
         if texts.count > 1 {
-            Picker("", selection: $shown) {
-                ForEach(texts, id: \.self) { Text($0.title(for: item)).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            UISegmented(selection: $shown, expands: false, segments: texts.map {
+                UISegment(text: Text($0.title(for: item)), value: $0)
+            })
         }
     }
 
@@ -180,9 +187,12 @@ struct HistoryNoteView: View {
             ), range: 0...max(duration, 0.01))
             Text(Self.formatTime(isCurrent ? playhead : duration))
                 .font(.ui(.caption, weight: .medium, design: .monospaced))
-                .foregroundColor(.uiMidGray)
+                .foregroundColor(.uiMute)
                 .monospacedDigit()
         }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+        .dictionarySectionBox()
     }
 
     static func formatTime(_ seconds: Double) -> String {
@@ -196,14 +206,8 @@ struct HistoryNoteView: View {
         HistoryStore.shared.commitEdit(id: item.id)
     }
 
-    /// Прячет Tranq и вставляет текст в приложение, которое стало активным.
     private func pasteAgain() {
         saveNow()
-        let text = visibleText
-        NSApp.hide(nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-            let target = InsertionService.shared.captureFocus()
-            InsertionService.shared.paste(text: text, target: target, autoPasteEnabled: true) { _ in }
-        }
+        RepeatInsertion.paste(visibleText)
     }
 }

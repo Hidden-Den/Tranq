@@ -21,30 +21,21 @@ struct DictionaryView: View {
             if let id = openPackID, let pack = store.packs.first(where: { $0.id == id }) {
                 DictionaryPackDetailView(pack: pack, uiLanguage: uiLanguage) { openPackID = nil }
             } else {
-                VStack(spacing: 0) {
-                    header
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 28) {
-                            if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                myWordsSection
-                                packsSection
-                                learningSection
-                            } else {
-                                searchResults
-                            }
-                        }
-                        .padding(.horizontal, 32)
-                        .padding(.vertical, 24)
-                        .frame(maxWidth: 760, alignment: .leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                SettingsPage(section: .dictionary) {
+                    headerActions
+                } content: {
+                    if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        myWordsSection
+                        packsSection
+                        learningSection
+                    } else {
+                        searchResults
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $addingWord) { DictionaryAddWordSheet() }
-        // Второе окно подтверждения висит на разделе «Мои слова»: два `.alert` на одном виде
-        // SwiftUI не показывает оба.
         .alert("Сбросить выученное", isPresented: $confirmingReset) {
             Button("Сбросить", role: .destructive) { store.resetLearned() }
             Button("Отмена", role: .cancel) {}
@@ -53,52 +44,46 @@ struct DictionaryView: View {
 
     // MARK: Заголовок
 
-    private var header: some View {
-        // Название раздела уже есть в боковом меню, шапка держит только поиск и добавление
-        HStack(spacing: 12) {
-            Spacer()
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .font(.ui(.caption))
-                    .foregroundColor(.uiMidGray)
-                TextField("Поиск", text: $query)
-                    .textFieldStyle(.plain)
-                    .font(.ui(.footnote))
-                    .foregroundColor(.uiInk)
-                if !query.isEmpty {
-                    Button(action: { query = "" }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.ui(.caption))
-                            .foregroundColor(.uiMidGray)
-                    }
-                    .buttonStyle(.plain)
+    @ViewBuilder private var headerActions: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundColor(.uiMute)
+            TextField("Поиск", text: $query)
+                .textFieldStyle(.plain)
+                .foregroundColor(.uiInk)
+            if !query.isEmpty {
+                Button(action: { query = "" }) {
+                    Image(systemName: "xmark.circle.fill").foregroundColor(.uiMute)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Очистить"))
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .frame(width: 220)
-            .background(Color.uiPaper)
-            .cornerRadius(UIRadius.sm)
-            .overlay(RoundedRectangle(cornerRadius: UIRadius.sm).stroke(Color.uiHairline, lineWidth: 1))
-
-            Button(action: { addingWord = true }) {
-                HStack(spacing: 5) {
-                    Image(systemName: "plus")
-                        .font(.ui(.caption, weight: .bold))
-                    Text("Слово")
-                        .font(.ui(.body, weight: .medium))
-                }
-                .foregroundColor(Color.dynamic(light: "#ffffff", dark: "#000000"))
-                .padding(.vertical, 7)
-                .padding(.horizontal, 14)
-                .background(Color.uiInk)
-                .cornerRadius(UIRadius.lg)
-            }
-            .buttonStyle(TactileButtonStyle())
         }
-        .padding(.horizontal, 32)
-        .padding(.vertical, 16)
-        .overlay(Divider().background(Color.uiHairline), alignment: .bottom)
+        .font(.ui(.body))
+        .padding(.horizontal, 10)
+        .frame(height: SettingsMetrics.controlHeight)
+        .frame(maxWidth: 172)
+        .controlOutline()
+
+        UIPrimaryButton(title: "Слово", icon: "plus") { addingWord = true }
+
+        UIDropdownMenu(items: menuItems, minWidth: 200) {
+            Image(systemName: "ellipsis")
+                .font(.ui(.body, weight: .semibold))
+                .foregroundColor(.uiInk)
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
+        }
+        .fixedSize()
+        .help(Text("Ещё"))
+        .accessibilityLabel(Text("Ещё"))
+        // Меню видно и во время поиска, поэтому подтверждение висит на нём, а не на разделе «Мои слова».
+        // Два `.alert` на одном виде SwiftUI не показывает, второй стоит на всём экране.
+        .alert("Снять слова агента", isPresented: $confirmingAgentRevert) {
+            Button("Снять", role: .destructive) { store.revertAgentChanges() }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text("Удалятся слова, варианты и наборы агента. Ваши останутся.")
+        }
     }
 
     // MARK: Мои слова
@@ -110,15 +95,8 @@ struct DictionaryView: View {
                 Spacer()
                 Text(store.userEntries.count, format: .number)
                     .font(.ui(.footnote, weight: .medium))
-                    .foregroundColor(.uiMidGray)
+                    .foregroundColor(.uiMute)
                     .monospacedDigit()
-                UIDropdownMenu(items: menuItems, minWidth: 200) {
-                    Image(systemName: "ellipsis")
-                        .font(.ui(.body, weight: .semibold))
-                        .foregroundColor(.uiMidGray)
-                        .frame(width: 26, height: 22)
-                        .contentShape(Rectangle())
-                }
             }
 
             if store.userEntries.isEmpty {
@@ -136,18 +114,12 @@ struct DictionaryView: View {
                             onToggle: { toggle(entry.id) }
                         )
                         if entry.id != store.userEntries.last?.id {
-                            Divider().background(Color.uiHairline)
+                            Rectangle().fill(Color.uiHairline).frame(height: 1)
                         }
                     }
                 }
                 .dictionarySectionBox()
             }
-        }
-        .alert("Снять слова агента", isPresented: $confirmingAgentRevert) {
-            Button("Снять", role: .destructive) { store.revertAgentChanges() }
-            Button("Отмена", role: .cancel) {}
-        } message: {
-            Text("Удалятся слова, варианты и наборы агента. Ваши останутся.")
         }
     }
 
@@ -177,7 +149,7 @@ struct DictionaryView: View {
                 ForEach(store.packs) { pack in
                     packRow(pack)
                     if pack.id != store.packs.last?.id {
-                        Divider().background(Color.uiHairline)
+                        Rectangle().fill(Color.uiHairline).frame(height: 1)
                     }
                 }
             }
@@ -212,31 +184,18 @@ struct DictionaryView: View {
                 set: { store.setPack(pack.id, enabled: $0) }
             ))
             .labelsHidden()
-            .toggleStyle(SwitchToggleStyle(tint: Color.uiSuccess))
-            .controlSize(.small)
+            .toggleStyle(.ink)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, SettingsMetrics.rowPadding)
+        .padding(.vertical, 6)
+        .frame(minHeight: 40)
     }
 
     // MARK: Обучение
 
     private var learningSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            sectionTitle("Обучение")
-            HStack {
-                Text("Учиться на правках")
-                    .font(.ui(.body, weight: .medium))
-                    .foregroundColor(.uiInk)
-                Spacer()
-                Toggle(String(localized: "Учиться на правках"), isOn: $store.learningEnabled)
-                    .labelsHidden()
-                    .toggleStyle(SwitchToggleStyle(tint: Color.uiSuccess))
-                    .controlSize(.small)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .dictionarySectionBox()
+        SettingsGroup("Обучение") {
+            SettingsToggle("Учиться на правках", subtitle: "Запоминать исправления в истории", isOn: $store.learningEnabled)
         }
     }
 
@@ -254,7 +213,7 @@ struct DictionaryView: View {
                     ForEach(results) { result in
                         searchRow(result)
                         if result.id != results.last?.id {
-                            Divider().background(Color.uiHairline)
+                            Rectangle().fill(Color.uiHairline).frame(height: 1)
                         }
                     }
                 }
@@ -297,8 +256,9 @@ struct DictionaryView: View {
 
     private func sectionTitle(_ key: LocalizedStringKey) -> some View {
         Text(key)
-            .font(.ui(.callout, weight: .semibold))
-            .foregroundColor(.uiInk)
+            .font(.ui(.footnote, weight: .semibold))
+            .foregroundColor(.uiMute)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -362,8 +322,9 @@ struct DictionaryWordRow: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, SettingsMetrics.rowPadding)
+        .padding(.vertical, 6)
+        .frame(minHeight: 40)
         .alert("Удалить слово", isPresented: Binding(
             get: { pendingRemoval != nil },
             set: { if !$0 { pendingRemoval = nil } }
