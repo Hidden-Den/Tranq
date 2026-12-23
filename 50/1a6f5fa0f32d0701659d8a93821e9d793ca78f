@@ -1,0 +1,97 @@
+Tranq/SelectionEdit/EditCardPanel.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 1-66,68-69,71-108,122-145
+  s_f0e0a6131cbdc8::t_2a0f6974551e3c 67,70,109-121
+  s_f0e0a6131cbdc8::t_6ab79da77b793a 146
+Tranq/AppPreferences.swift
+  s_f0e0a6131cbdc8::t_3c4574e4fb55c7 44-56
+Tranq/SelectionEdit/EditModifier.swift
+  s_f0e0a6131cbdc8::t_c651262416cce5 1-8,20-65
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 9-19
+README.en.md
+  s_f0e0a6131cbdc8::t_71afa371976066 32
+Tranq/DictationOverlay.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 78-107,112-113,179-184
+  s_f0e0a6131cbdc8::t_2581f5442542d2 185
+Tranq/SelectionEdit/SelectionEditor.swift
+  s_f0e0a6131cbdc8::t_c651262416cce5 1-123
+Tranq/SelectionEdit/SelectionReader.swift
+  s_f0e0a6131cbdc8::t_c651262416cce5 1-244
+Tranq/ChatRequestBuilder.swift
+  s_f0e0a6131cbdc8::t_3c4574e4fb55c7 36,59
+Tranq/HistoryStore.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 16-19,35
+Tranq/OverlayView.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 69-70
+Tranq/Localizable.xcstrings
+  s_f0e0a6131cbdc8::t_578505e7a0f241 5334-5621
+CHANGELOG.md
+  s_f0e0a6131cbdc8::t_2a0f6974551e3c 5-11
+README.md
+  s_f0e0a6131cbdc8::t_20e43a12b2ec3e 117-128,320
+Tranq/SelectionEdit/EditCardView.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 1-188
+Tranq/SelectionEdit/EditCardModel.swift
+  s_f0e0a6131cbdc8::t_2a0f6974551e3c 28,37-39
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 1-27,29-36,40-84
+Tranq/AudioCapture.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 41-51,65-67,100,110,116-167,170-238,241-252,306-310,320,329-335
+  s_f0e0a6131cbdc8::t_2a0f6974551e3c 168-169
+Tranq/HistoryNoteView.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 14-15,24-28,36-41,51,75-76,78,107-108
+Tranq/DictationEnvironment.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 3,36-57
+TranqTests/SelectionEdit/SelectionServiceTests.swift
+  s_f0e0a6131cbdc8::t_2a0f6974551e3c 45-50,114,122
+  s_f0e0a6131cbdc8::t_578505e7a0f241 1-44,51-113,115-121,123-164
+Tranq/InsertionService.swift
+  s_f0e0a6131cbdc8::t_3c4574e4fb55c7 175-185,187-188
+Tranq/OverlayPlacement.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 41-54
+Tranq/TranscriptionPipeline.swift
+  s_f0e0a6131cbdc8::t_3c4574e4fb55c7 76-88
+TranqTests/OverlaySnapshotTests.swift
+  s_f0e0a6131cbdc8::t_2a0f6974551e3c 58-70,116-139
+  s_f0e0a6131cbdc8::t_cf7eebe24d26ae 140
+Tranq/SelectionEdit/EditDiff.swift
+  s_f0e0a6131cbdc8::t_c651262416cce5 1-36
+Tranq/NativeHotKeyManager.swift
+  s_f0e0a6131cbdc8::t_3c4574e4fb55c7 25-26,39-53,63-65,67-68,172,180-190,192-193,335-337,339,345,350-354,365-367
+  s_f0e0a6131cbdc8::t_bb6414f01bfb10 368
+Tranq/Settings/DictationSettingsSection.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 69-87
+  s_f0e0a6131cbdc8::t_8f9f13cf0320ef 68
+Tranq.xcodeproj/project.pbxproj
+  s_f0e0a6131cbdc8::t_2a0f6974551e3c 472,502
+Tranq/LocalLLMServer.swift
+  s_f0e0a6131cbdc8::t_3c4574e4fb55c7 130,137,147,151,164,181
+Tranq/CleanupBackends.swift
+  s_f0e0a6131cbdc8::t_3c4574e4fb55c7 47-48,52-57,129-133,148,235-242
+  s_f0e0a6131cbdc8::t_466a99ec055802 243
+Tranq/TranqApp.swift
+  s_f0e0a6131cbdc8::t_cfe0d6ed29e332 37-40,42-44,53
+TranqTests/SelectionEdit/SelectionEditorTests.swift
+  s_f0e0a6131cbdc8::t_578505e7a0f241 1-142
+  s_f0e0a6131cbdc8::t_7df3e9923a4bea 143-196
+Tranq/Rules/BrowserURLReader.swift
+  s_f0e0a6131cbdc8::t_3c4574e4fb55c7 158,163-165,167,171
+TranqTests/DictationOverlayTests.swift
+  s_f0e0a6131cbdc8::t_bb810e1f75b3fe 39-47,72-86,90-94,449-580
+TranqTests/HotKeyTriggerTests.swift
+  s_f0e0a6131cbdc8::t_c6f278ac12c60d 297-356
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "501a6f5fa0f32d0701659d8a93821e9d793ca78f",
+  "prompts": {},
+  "sessions": {
+    "s_f0e0a6131cbdc8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "20afbc2d-581b-4638-ab66-ba3bf5004180",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
