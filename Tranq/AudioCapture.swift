@@ -222,7 +222,11 @@ final class AudioCapture: ObservableObject {
                 self.saveEdit(proposal, text: text)
                 self.overlay.announce(.insertion(.copied, appName: nil, notice: nil), rule: Self.editLabel)
             case .interrupted(let text):
-                self.saveEdit(proposal, text: text)
+                // Текст на экране не заменён, поэтому заметка диктовки остаётся как была
+                self.history.insert(TranscriptionItem(
+                    date: TranscriptionItem.formattedNow(), text: text, duration: "—", isUnread: true,
+                    sourceText: proposal.selection.text, command: proposal.command
+                ))
             case .cancelled:
                 break
             }
@@ -230,10 +234,7 @@ final class AudioCapture: ObservableObject {
     }
 
     private func saveEdit(_ proposal: EditProposal, text: String) {
-        history.insert(TranscriptionItem(
-            date: TranscriptionItem.formattedNow(), text: text, duration: "—", isUnread: true,
-            sourceText: proposal.selection.text, command: proposal.command
-        ))
+        history.recordEdit(of: proposal.selection.text, result: text, command: proposal.command)
     }
 
     func stopRecording() {

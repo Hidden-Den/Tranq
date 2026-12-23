@@ -316,7 +316,9 @@ struct MCPDoor: @unchecked Sendable {
         let items = history.items.lazy.compactMap { item -> [String: Any]? in
             guard let spoken = item.spokenText,
                   !spoken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            return ["date": item.date, "spoken": spoken, "text": item.text]
+            guard let processed = item.sourceText else { return ["date": item.date, "spoken": spoken, "text": item.text] }
+            // Диктовку исправили голосом: `text` остаётся тем, что сделал Tranq
+            return ["date": item.date, "spoken": spoken, "text": processed, "edited": item.text]
         }
         return Array(items.prefix(limit))
     }

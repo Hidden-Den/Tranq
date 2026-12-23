@@ -13,7 +13,8 @@ struct TranscriptionItem: Identifiable, Codable, Hashable {
     var createdAt: Date? = Date()
     /// Почему текст вставлен без модели. Пусто, если модель ответила, и у заметок до 3.8.
     var fallbackReason: String?
-    /// Правка выделенного: каким текст был до неё. У диктовок и заметок до 3.9 пусто.
+    /// Правка выделенного: каким текст был до неё. У правленой диктовки это текст после обработки,
+    /// поэтому рядом лежат все три: `spokenText`, `sourceText` и `text`. Без правки и до 3.9 пусто.
     var sourceText: String?
     /// Что попросили сделать с выделенным текстом.
     var command: String?
@@ -34,6 +35,17 @@ struct TranscriptionItem: Identifiable, Codable, Hashable {
     func withText(_ newText: String) -> TranscriptionItem {
         TranscriptionItem(id: id, date: date, text: newText, duration: duration, speedup: speedup, isUnread: isUnread, spokenText: spokenText, createdAt: createdAt, fallbackReason: fallbackReason, sourceText: sourceText, command: command)
     }
+
+    /// Правка голосом поверх заметки. Первый обработанный текст сохраняется и после нескольких правок.
+    func withEdit(_ newText: String, command: String) -> TranscriptionItem {
+        var item = withText(newText)
+        item.sourceText = sourceText ?? text
+        item.command = [self.command, command].compactMap { $0 }.joined(separator: " · ")
+        return item
+    }
+
+    /// Диктовка, исправленная голосом.
+    var isEditedDictation: Bool { sourceText != nil && spokenText != nil }
 
     static let dateFormat = "dd.MM.yyyy, HH:mm"
 
@@ -310,6 +322,47 @@ final class HistoryStore: ObservableObject {
     func insert(_ item: TranscriptionItem) {
         if isSealed { seal(item) }
         if !isHidden { items.insert(item, at: 0) }
+    }
+
+    /// Правка голосом. Если выделен свежий надиктованный текст, она ложится в его заметку:
+    /// так рядом остаются распознанное, обработанное и итог. Иначе получается отдельная заметка.
+    func recordEdit(of source: String, result: String, command: String, now: Date = Date()) {
+        commitPendingEdits()
+        if let (index, text) = dictation(containing: source, replacedWith: result, now: now) {
+            items[index] = items[index].withEdit(text, command: command)
+            if isSealed { seal(items[index]) }
+        } else {
+            insert(TranscriptionItem(date: TranscriptionItem.formattedNow(), text: result, duration: "—", isUnread: true,
+                                     sourceText: source, command: command))
+        }
+    }
+
+    private static let wholeMatchAge: TimeInterval = 24 * 3600
+    private static let partMatchAge: TimeInterval = 30 * 60
+    private static let minPartLength = 4
+
+    /// Диктовка, чей текст выделили целиком или частью. Часть ищется только в самых свежих и должна встретиться
+    /// один раз: иначе правка обычного слова попала бы в чужую заметку.
+    private func dictation(containing source: String, replacedWith result: String, now: Date) -> (index: Int, text: String)? {
+        let words = { (text: String) in text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        let trimmed = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let selected = trimmed(source)
+        guard !selected.isEmpty else { return nil }
+        let recent = { (limit: TimeInterval) in
+            self.items.indices.filter { index in
+                guard self.items[index].spokenText != nil, let created = self.items[index].createdAt else { return false }
+                return now.timeIntervalSince(created) <= limit
+            }
+        }
+        if let index = recent(Self.wholeMatchAge).first(where: { words(items[$0].text) == words(selected) }) {
+            return (index, trimmed(result))
+        }
+        guard selected.count >= Self.minPartLength else { return nil }
+        let parts = recent(Self.partMatchAge).filter { items[$0].text.contains(selected) }
+        guard parts.count == 1, let index = parts.first else { return nil }
+        let pieces = items[index].text.components(separatedBy: selected)
+        guard pieces.count == 2 else { return nil }
+        return (index, pieces[0] + trimmed(result) + pieces[1])
     }
 
     func markAsRead(id: UUID) {

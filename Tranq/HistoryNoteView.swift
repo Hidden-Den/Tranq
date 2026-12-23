@@ -1,6 +1,35 @@
 import SwiftUI
 import AppKit
 
+/// Какой из текстов заметки показан. У правленой диктовки их три: распознанный, обработанный и итог.
+enum NoteText: Hashable {
+    case result, processed, spoken
+
+    static func available(for item: TranscriptionItem) -> [NoteText] {
+        var texts: [NoteText] = [.result]
+        if item.sourceText != nil { texts.append(.processed) }
+        // У правки распознанный текст показывается всегда: по нему видно, где ошиблось распознавание
+        if item.isEditedDictation || item.showsSpokenToggle { texts.append(.spoken) }
+        return texts
+    }
+
+    func title(for item: TranscriptionItem) -> LocalizedStringKey {
+        switch self {
+        case .result: return "Итог"
+        case .processed: return item.isEditedDictation ? "Обработано" : "Исходный"
+        case .spoken: return "Сказано"
+        }
+    }
+
+    func text(of item: TranscriptionItem) -> String {
+        switch self {
+        case .result: return item.text
+        case .processed: return item.sourceText ?? ""
+        case .spoken: return item.spokenText ?? ""
+        }
+    }
+}
+
 /// Экран выбранной заметки: одна строка управления, текст с правкой по клику и строка плеера.
 ///
 /// Создаётся заново для каждой заметки через `.id(item.id)`, поэтому черновик правки
@@ -11,8 +40,7 @@ struct HistoryNoteView: View {
 
     @ObservedObject private var playback = PlaybackController.shared
     @State private var draft: String
-    /// Показан второй текст заметки: сказанное у диктовки, исходный у правки.
-    @State private var showsSource = false
+    @State private var shown = NoteText.result
 
     init(item: TranscriptionItem, onDelete: @escaping () -> Void) {
         self.item = item
@@ -21,11 +49,7 @@ struct HistoryNoteView: View {
     }
 
     private var visibleText: String {
-        showsSource ? sourceText : draft
-    }
-
-    private var sourceText: String {
-        item.sourceText ?? item.spokenText ?? ""
+        shown == .result ? draft : shown.text(of: item)
     }
 
     var body: some View {
@@ -34,10 +58,15 @@ struct HistoryNoteView: View {
             VStack(alignment: .leading, spacing: 12) {
                 header
                 if let command = item.command {
-                    Label(command, systemImage: "wand.and.stars")
-                        .font(.ui(.caption))
-                        .foregroundColor(.uiMidGray)
-                        .lineLimit(2)
+                    // Текстов до трёх: в верхней строке переключатель сжал бы дату
+                    HStack(spacing: 12) {
+                        Label(command, systemImage: "wand.and.stars")
+                            .font(.ui(.caption))
+                            .foregroundColor(.uiMidGray)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                        textPicker
+                    }
                 }
                 Divider().background(Color.uiHairline)
                 textArea
@@ -48,7 +77,12 @@ struct HistoryNoteView: View {
         }
         .onAppear { playback.prepare(for: item.id) }
         .onDisappear { saveNow() }
-        .onChange(of: showsSource) { _ in saveNow() }
+        .onChange(of: shown) { _ in saveNow() }
+        // Открытую заметку исправили голосом: черновик на экране уже старый
+        .onChange(of: item.command) { _ in
+            draft = item.text
+            shown = .result
+        }
     }
 
     // MARK: - Строка управления
@@ -72,15 +106,7 @@ struct HistoryNoteView: View {
                 }
             }
             Spacer(minLength: 12)
-            if item.sourceText != nil || item.showsSpokenToggle {
-                Picker("", selection: $showsSource) {
-                    Text("Итог").tag(false)
-                    if item.sourceText != nil { Text("Исходный").tag(true) } else { Text("Сказано").tag(true) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
+            if item.command == nil { textPicker }
             CopyFeedbackButton(textToCopy: visibleText)
             UIDropdownMenu(items: [
                 .action("Вставить ещё раз", icon: "arrow.uturn.forward") { pasteAgain() },
@@ -100,12 +126,25 @@ struct HistoryNoteView: View {
         }
     }
 
+    @ViewBuilder
+    private var textPicker: some View {
+        let texts = NoteText.available(for: item)
+        if texts.count > 1 {
+            Picker("", selection: $shown) {
+                ForEach(texts, id: \.self) { Text($0.title(for: item)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+        }
+    }
+
     // MARK: - Текст
 
     @ViewBuilder
     private var textArea: some View {
-        if showsSource {
-            EditableTextView(text: .constant(sourceText), isEditable: false, autoFocus: false)
+        if shown != .result {
+            EditableTextView(text: .constant(visibleText), isEditable: false, autoFocus: false)
         } else {
             ZStack(alignment: .topLeading) {
                 EditableTextView(text: $draft, autoFocus: false) { HistoryStore.shared.scheduleEdit(id: item.id, text: $0) }

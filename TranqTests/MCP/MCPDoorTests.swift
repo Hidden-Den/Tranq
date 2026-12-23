@@ -675,6 +675,17 @@ final class MCPDoorTests {
         #expect(Set(data[0].keys) == ["date", "spoken", "text"])
     }
 
+    @Test func dictationsОтдаётИтогПравкиГолосом() throws {
+        let setup = makeSetup(historyAccess: true)
+        setup.history.insert(note("01.01.2026, 10:00", text: "в кубернетис", spoken: "ну в кубернетис"))
+        setup.history.recordEdit(of: "в кубернетис", result: "в Kubernetes", command: "исправь")
+        let data = try #require(parse(setup.door.handle(line: request("dictations")))["data"] as? [[String: Any]])
+        #expect(data.count == 1)
+        #expect(data[0]["spoken"] as? String == "ну в кубернетис")
+        #expect(data[0]["text"] as? String == "в кубернетис")
+        #expect(data[0]["edited"] as? String == "в Kubernetes")
+    }
+
     @Test func dictationsЛимитУмолчаниеПотолокИНеправильныеЗначения() throws {
         let setup = makeSetup(historyAccess: true)
         fill(setup.history, count: 130)

@@ -66,6 +66,10 @@ struct OverlaySnapshotTests {
                 ForEach(edits.indices, id: \.self) { OverlayView(content: edits[$0]) }
             }
             try save(editGrid.padding(24).background(backdrop), 1240, 340, theme, "edit-states-\(name)")
+            let edited = TranscriptionItem(date: "23.12.2026, 23:56", text: "Подними под в Kubernetes и проверь ingress.", duration: "7 сек",
+                                           spokenText: "ну подними под в кубернетис и это проверь ингресс", sourceText: "Подними под в кубернетис и проверь ингресс.",
+                                           command: "исправь термины")
+            try save(HistoryNoteView(item: edited, onDelete: {}).padding(20).background(Color.uiPanel), 720, 260, theme, "note-edited-\(name)")
             try save(EditCardSamples().padding(24).background(backdrop), 920, 620, theme, "edit-card-\(name)")
             try save(DictationSettingsSection().background(Color.uiPanel), 760, 820, theme, "settings-\(name)")
         }

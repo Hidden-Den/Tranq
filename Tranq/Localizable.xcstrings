@@ -5603,6 +5603,22 @@
           }
         }
       }
+    },
+    "Обработано" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Processed"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обработано"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
