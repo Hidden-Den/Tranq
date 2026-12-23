@@ -167,8 +167,8 @@ struct DictationSettingsSection: View {
                             .foregroundColor(.uiInk)
                         Spacer()
                         UIDropdownPicker(selection: $preferences.overlayPosition, options: [
-                            .init("Сверху", value: OverlayPosition.top),
-                            .init("Снизу", value: OverlayPosition.bottom)
+                            .init(LocalizedStringKey("Сверху"), value: OverlayPosition.top),
+                            .init(LocalizedStringKey("Снизу"), value: OverlayPosition.bottom)
                         ], width: 160)
                     }
                 }

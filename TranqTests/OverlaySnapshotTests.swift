@@ -54,6 +54,32 @@ struct OverlaySnapshotTests {
         }
     }
 
+    /// Настоящая панель на настоящем экране: сверху и снизу. Пока она видна, её снимают снаружи по `panel-<место>.txt`.
+    @Test(.enabled(if: folder != nil)) func showPanelOnScreen() async throws {
+        let preferences = AppPreferences.shared
+        let before = preferences.overlayPosition
+        defer { preferences.overlayPosition = before }
+        let folder = URL(fileURLWithPath: try #require(Self.folder))
+        for position in OverlayPosition.allCases {
+            preferences.overlayPosition = position
+            let session = DictationOverlay.shared.begin()
+            DictationOverlay.shared.finish(.insertion(.pasted, appName: "Telegram", notice: nil), for: session)
+            // Повторный показ сразу после скрытия: запоздавшее скрытие не должно убрать окошко
+            DictationOverlay.shared.close(for: session)
+            let next = DictationOverlay.shared.begin()
+            try await Task.sleep(for: .milliseconds(700))
+            let panel = try #require(NSApp.windows.first { $0.frame.size == OverlayMetrics.panelSize && $0.isVisible })
+            #expect(panel.alphaValue == 1)
+            let top = try #require(NSScreen.screens.first).frame.maxY - panel.frame.maxY
+            try "\(Int(panel.frame.minX)),\(Int(top)),\(Int(panel.frame.width)),\(Int(panel.frame.height))"
+                .write(to: folder.appendingPathComponent("panel-\(position.rawValue).txt"), atomically: true, encoding: .utf8)
+            try await Task.sleep(for: .seconds(2))
+            DictationOverlay.shared.close(for: next)
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(!panel.isVisible)
+        }
+    }
+
     private func save(_ view: some View, _ width: CGFloat, _ height: CGFloat, _ theme: NSAppearance.Name, _ name: String) throws {
         let host = NSHostingView(rootView: view.frame(width: width, height: height))
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: height), styleMask: .borderless, backing: .buffered, defer: false)

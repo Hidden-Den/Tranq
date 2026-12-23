@@ -245,6 +245,8 @@ struct WindowHighlightRestartTests {
         manager.start()
         manager.pin(to: 1)
         current.value = HighlightTarget(pid: 2, windowRect: rect, isMinimized: false)
+        manager.tickForTesting()
+        #expect(!manager.isPanelVisible)
         manager.start()
         #expect(manager.isPanelVisible)
         manager.stop()
