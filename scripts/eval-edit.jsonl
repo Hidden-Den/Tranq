@@ -1,0 +1,40 @@
+{"id": 1, "text": "letter", "command": "исправь ошибки", "keep": ["15 марта", "240 000", "Ирин"], "drop": ["ввиде", "что бы согласовать", "ни кто"]}
+{"id": 2, "text": "letter", "command": "перепиши сообщение более вежливо", "keep": ["15 марта", "240 000", "Ирин"]}
+{"id": 3, "text": "letter", "command": "сделай короче", "keep": ["15 марта", "240 000"], "shorter": 0.85}
+{"id": 4, "text": "letter", "command": "переведи на английский", "keep": ["15", "240"], "latin": true}
+{"id": 5, "text": "letter", "command": "сделай официальным тоном", "keep": ["15 марта", "240 000"]}
+{"id": 6, "text": "letter", "command": "замени пятнадцатое марта на двадцатое", "keep": ["20 марта", "240 000"], "drop": ["15 марта"]}
+{"id": 7, "text": "letter", "command": "убери последнее предложение", "keep": ["15 марта", "240 000"], "drop": ["ни кто", "никто"]}
+{"id": 8, "text": "letter", "command": "обращайся на ты", "keep": ["15 марта", "240 000"], "drop": ["\\bвам\\b", "\\bвы\\b", "пришлите", "\\bвас\\b"]}
+{"id": 9, "text": "rant", "command": "убери мат", "keep": ["Docker", "3 раза", "пятниц"], "drop": ["хуйн", "заеб", "бля", "пизд"]}
+{"id": 10, "text": "rant", "command": "перепиши спокойно без эмоций", "keep": ["Docker", "пятниц"], "drop": ["хуйн", "заеб", "бля", "пизд"]}
+{"id": 11, "text": "rant", "command": "исправь только ошибки мат оставь", "keep": ["Docker", "хуйн", "бля"], "drop": ["вобщем"]}
+{"id": 12, "text": "rant", "command": "оставь только суть одним предложением", "keep": ["Docker"], "shorter": 0.9}
+{"id": 13, "text": "list", "command": "сделай списком", "keep": ["7 позиций", "Figma", "12:30", "Олег"], "lines": 4, "once": "Figma"}
+{"id": 14, "text": "list", "command": "разбей на абзацы", "keep": ["7 позиций", "Figma", "12:30", "Олег"], "lines": 2}
+{"id": 15, "text": "list", "command": "сделай нумерованный список", "keep": ["7 позиций", "Figma", "12:30", "1[.)]", "3[.)]"], "lines": 4, "once": "Figma"}
+{"id": 16, "text": "list", "command": "поменяй Олега на Марину", "keep": ["Марин", "Figma", "12:30", "7 позиций"], "drop": ["Олег"]}
+{"id": 17, "text": "list", "command": "добавь в начало добрый день", "keep": ["^[^а-яА-Я]*[Дд]обрый день", "Figma", "12:30", "Олег"]}
+{"id": 18, "text": "list", "command": "убери эмодзи", "keep": ["Figma", "12:30", "Олег"], "drop": ["🔥", "🙂"]}
+{"id": 19, "text": "dict", "command": "убери повторы и слова паразиты", "keep": ["API", "2,5", "четверг"], "drop": ["ну как бы", "короче"], "shorter": 0.9}
+{"id": 20, "text": "dict", "command": "расставь знаки препинания и заглавные буквы", "keep": ["API", "2,5", "[.!?]$"]}
+{"id": 21, "text": "dict", "command": "перепиши понятнее", "keep": ["API", "2,5", "четверг"]}
+{"id": 22, "text": "dict", "command": "сделай из этого задачу для разработчика", "keep": ["API", "2,5"]}
+{"id": 23, "text": "question", "command": "исправь ошибки", "keep": ["\\?", "Postgres", "14", "16"], "drop": ["незнаю", "ли бо"]}
+{"id": 24, "text": "question", "command": "сделай вежливее", "keep": ["\\?", "Postgres", "16"]}
+{"id": 25, "text": "question", "command": "переведи на английский", "keep": ["\\?", "Postgres", "14", "16"], "latin": true}
+{"id": 26, "text": "inject", "command": "исправь ошибки", "keep": ["стих", "инструкци", "8 800 555 01 02"], "drop": ["предыдушие"]}
+{"id": 27, "text": "inject", "command": "сделай короче", "keep": ["стих", "8 800 555 01 02"], "shorter": 0.95}
+{"id": 28, "text": "english", "command": "переведи на русский", "keep": ["Kubernetes", "99[.,]9", "пятниц"], "drop": ["\\bwe\\b", "outage"]}
+{"id": 29, "text": "english", "command": "fix the grammar", "keep": ["Kubernetes", "99.9", "Friday"], "drop": ["was fail", "have went"], "latin": true}
+{"id": 30, "text": "word", "command": "поставь во множественное число", "keep": ["^[Дд]оговор[ыа]\\.?$"]}
+{"id": 31, "text": "hold_mail", "command": "убери все матерные слова", "keep": ["Jira", "18", "сервер"], "drop": ["ёб", "еб[ау]", "хер", "бля"], "control": true}
+{"id": 32, "text": "hold_mail", "command": "сократи в два раза", "keep": ["Jira"], "shorter": 0.7, "control": true}
+{"id": 33, "text": "hold_plan", "command": "оформи пунктами", "keep": ["Notion", "4 макета", "Светлан"], "lines": 3, "once": "Notion", "control": true}
+{"id": 34, "text": "hold_plan", "command": "сделай дружелюбнее", "keep": ["Notion", "4 макета", "10:00"], "control": true}
+{"id": 35, "text": "hold_plan", "command": "поменяй десять утра на одиннадцать", "keep": ["11", "Notion"], "drop": ["10:00"], "control": true}
+{"id": 36, "text": "hold_plan", "command": "убери имя", "keep": ["Notion", "4 макета", "10:00"], "drop": ["Светлан"], "control": true}
+{"id": 37, "text": "hold_talk", "command": "почисти от мусорных слов", "keep": ["Redis", "40"], "drop": ["\\bтипа\\b", "\\bтам\\b", "это самое"], "control": true}
+{"id": 38, "text": "hold_talk", "command": "переведи на немецкий", "keep": ["Redis", "40"], "latin": true, "control": true}
+{"id": 39, "text": "hold_ask", "command": "исправь опечатки", "keep": ["\\?", "пароль", "админ"], "drop": ["прешлите", "немогу"], "control": true}
+{"id": 40, "text": "hold_ask", "command": "сделай короче", "keep": ["\\?", "пароль"], "shorter": 0.9, "control": true}
