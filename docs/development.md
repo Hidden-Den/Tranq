@@ -27,7 +27,7 @@
                               ├─ 2. Этап A без модели: TextFormatter
                               ├─ 3. Словарь: DictionaryStage, до модели
                               ├─ 4. Очистка: ThoughtSynthesizer — DisfluencyPrefilter,
-                              │     нарезка TranscriptChunker, запрос к локальному
+                              │     нарезка TranscriptChunker, до четырёх кусков сразу, запрос к локальному
                               │     LocalLLMServer или внешнему API через ChatRequestBuilder
                               ├─ 5. Проверка: GroundingValidator и NumberNormalizer,
                               │     при отказе откат на этап A
@@ -75,6 +75,7 @@ open Tranq.xcodeproj
 
 - `scripts/fetch-deps.sh` скачивает `gigaam.gguf` в `Tranq/` и `llama-server` в `Vendor/llama/`. Версии и SHA-256 зафиксированы в скрипте, скачанное кэшируется в `build/deps-cache`.
 - Фаза сборки Xcode вызывает `scripts/build-tranq-mcp.sh`, собирает `tranq-mcp` из vendor без сети и кладёт рядом с исполняемым файлом. Без Go сборка падает.
+- `scripts/build-transcribe-cli.sh` нужен только для [замера распознавания](eval.md#замер-распознавания), для сборки приложения — нет.
 - Без модели и `llama-server` проект тоже собирается, но распознавание и локальная очистка работать не будут.
 
 ### Релизный dmg
