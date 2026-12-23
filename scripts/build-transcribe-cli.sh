@@ -27,10 +27,11 @@ fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-git -c advice.detachedHead=false clone -q --depth 1 --branch "$TAG" \
-  --recurse-submodules --shallow-submodules "$REPO" "$WORK/src"
+git -c advice.detachedHead=false clone -q --depth 1 --branch "$TAG" "$REPO" "$WORK/src"
 actual="$(git -C "$WORK/src" rev-parse HEAD)"
 [[ "$actual" == "$COMMIT" ]] || die "тег $TAG указывает на $actual, ожидался $COMMIT"
+# Подмодули только после сверки: чужой коммит мог бы указать на чужие адреса
+git -C "$WORK/src" submodule -q update --init --recursive --depth 1
 
 cmake -S "$WORK/src" -B "$WORK/build" -DCMAKE_BUILD_TYPE=Release -DTRANSCRIBE_BUILD_TESTS=OFF >/dev/null
 cmake --build "$WORK/build" --target transcribe-cli -j "$(sysctl -n hw.ncpu)" >"$WORK/build.log" 2>&1 \
