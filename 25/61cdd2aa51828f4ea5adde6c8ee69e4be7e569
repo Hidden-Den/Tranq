@@ -1,0 +1,27 @@
+scripts/eval-edit.jsonl
+  s_f0e0a6131cbdc8::t_3874b231857ad9 1-40
+scripts/eval-edit.py
+  s_f0e0a6131cbdc8::t_3874b231857ad9 1-98
+scripts/eval-edit-texts.json
+  s_f0e0a6131cbdc8::t_3874b231857ad9 1-14
+docs/eval.md
+  s_f0e0a6131cbdc8::t_cbeab8a164c365 85-96
+scripts/eval-edit-prompt.txt
+  s_f0e0a6131cbdc8::t_4eec4b41c016cf 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2561cdd2aa51828f4ea5adde6c8ee69e4be7e569",
+  "prompts": {},
+  "sessions": {
+    "s_f0e0a6131cbdc8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "20afbc2d-581b-4638-ab66-ba3bf5004180",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
