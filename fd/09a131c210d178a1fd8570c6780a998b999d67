@@ -1,0 +1,23 @@
+Tranq/MCP/MCPSocketServer.swift
+  s_bb37952e1099f3::t_1dfb55d4d516b6 7-8,121
+TranqTests/DictationOverlayTests.swift
+  s_bb37952e1099f3::t_1dfb55d4d516b6 248-251
+TranqTests/MCP/MCPSocketServerTests.swift
+  s_bb37952e1099f3::t_1dfb55d4d516b6 77-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd09a131c210d178a1fd8570c6780a998b999d67",
+  "prompts": {},
+  "sessions": {
+    "s_bb37952e1099f3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23e46e6b-2c64-49fa-b2aa-4087593bca30",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
