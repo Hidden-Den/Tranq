@@ -1,0 +1,23 @@
+TranqTests/SelectionEdit/SelectionServiceTests.swift
+  s_f0e0a6131cbdc8::t_0964db53f93002 165-177
+Tranq/SelectionEdit/EditCardPanel.swift
+  s_f0e0a6131cbdc8::t_0964db53f93002 72
+Tranq/SelectionEdit/SelectionReader.swift
+  s_f0e0a6131cbdc8::t_0964db53f93002 154-158,161-162,164,170,172-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "302c2ab94ab170e231e7dc931c8e72160a959d85",
+  "prompts": {},
+  "sessions": {
+    "s_f0e0a6131cbdc8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "20afbc2d-581b-4638-ab66-ba3bf5004180",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
