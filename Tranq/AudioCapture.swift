@@ -209,8 +209,9 @@ final class AudioCapture: ObservableObject {
                 case .success(let output):
                     self?.save(output)
                     AppLogger.shared.info("Recording", "Отменённая запись сохранена в историю", details: "id \(output.noteId)")
-                case .failure:
+                case .failure(let failure):
                     AppLogger.shared.warn("Recording", "Отменённая запись не распознана")
+                    self?.keepUnrecognized(job, after: failure)
                 }
             }
         }
@@ -234,11 +235,11 @@ final class AudioCapture: ObservableObject {
             overlay.close(for: session)
         case .failure(.audioUnreadable):
             finish(.unreadable, for: session)
-        case .failure(.noRecognizer):
-            finish(.notRecognized, for: session)
-        case .failure(.nothingRecognized(let seconds)):
-            AppLogger.shared.warn("Recognition", "Речь не распознана", details: String(format: "аудио %.1f с", seconds))
-            finish(.notRecognized, for: session)
+        case .failure(let failure):
+            if case .nothingRecognized(let seconds) = failure {
+                AppLogger.shared.warn("Recognition", "Речь не распознана", details: String(format: "аудио %.1f с", seconds))
+            }
+            finish(.notRecognized(keptInHistory: keepUnrecognized(job, after: failure)), for: session)
         case .success(let output):
             save(output)
             environment.insert(output.finalText, job.focusTarget) { [weak self] inserted in
@@ -266,18 +267,35 @@ final class AudioCapture: ObservableObject {
         finish(.insertion(inserted, appName: target?.appName, notice: notice), for: session)
     }
 
-    private func save(_ output: TranscriptionPipeline.Output) {
-        let durationText: String
-        if output.audioSeconds >= 60.0 {
-            durationText = String(format: String(localized: "%.0f мин"), output.audioSeconds / 60.0)
-        } else {
-            durationText = String(format: String(localized: "%.0f сек"), output.audioSeconds.rounded())
+    /// Кладёт в историю запись, из которой не вышло текста: 20.11.2026 полминуты речи дали пустой
+    /// ответ, запись удалилась, и ни вернуть сказанное, ни найти причину было нельзя.
+    /// Короткая запись скорее случайна и удаляется, порог тот же, что у отмены.
+    @discardableResult
+    private func keepUnrecognized(_ job: TranscriptionPipeline.Job, after failure: TranscriptionPipeline.Failure) -> Bool {
+        switch failure {
+        case .noRecognizer, .nothingRecognized: break
+        case .audioUnreadable, .tooShort: return false
         }
+        guard case .recording(let url, let duration) = job.source, CancelledRecording.keepsSpeech(duration: duration) else { return false }
+        let item = TranscriptionItem(date: TranscriptionItem.formattedNow(), text: "", duration: Self.durationText(duration), isUnread: true)
+        history.storeAudio(for: item.id, from: url, move: true)
+        history.insert(item)
+        AppLogger.shared.info("Recording", "Запись без текста сохранена в историю", details: "id \(item.id)")
+        return true
+    }
+
+    private static func durationText(_ seconds: TimeInterval) -> String {
+        seconds >= 60
+            ? String(format: String(localized: "%.0f мин"), seconds / 60)
+            : String(format: String(localized: "%.0f сек"), seconds.rounded())
+    }
+
+    private func save(_ output: TranscriptionPipeline.Output) {
         let item = TranscriptionItem(
             id: output.noteId,
             date: TranscriptionItem.formattedNow(),
             text: output.finalText,
-            duration: durationText,
+            duration: Self.durationText(output.audioSeconds),
             speedup: output.speedup,
             isUnread: true,
             spokenText: output.rawText,

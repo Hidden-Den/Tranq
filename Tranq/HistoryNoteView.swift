@@ -4,7 +4,7 @@ import AppKit
 /// Экран выбранной заметки: одна строка управления, текст с правкой по клику и строка плеера.
 ///
 /// Создаётся заново для каждой заметки через `.id(item.id)`, поэтому черновик правки
-/// живёт в собственном состоянии и записывается при уходе с заметки.
+/// живёт в собственном состоянии, а запись правки ведёт `HistoryStore`.
 struct HistoryNoteView: View {
     let item: TranscriptionItem
     let onDelete: () -> Void
@@ -12,7 +12,6 @@ struct HistoryNoteView: View {
     @ObservedObject private var playback = PlaybackController.shared
     @State private var draft: String
     @State private var showsSpoken = false
-    @State private var saveWork: DispatchWorkItem?
 
     init(item: TranscriptionItem, onDelete: @escaping () -> Void) {
         self.item = item
@@ -98,7 +97,7 @@ struct HistoryNoteView: View {
             EditableTextView(text: .constant(item.spokenText ?? ""), isEditable: false, autoFocus: false)
         } else {
             ZStack(alignment: .topLeading) {
-                EditableTextView(text: $draft, autoFocus: false) { scheduleSave($0) }
+                EditableTextView(text: $draft, autoFocus: false) { HistoryStore.shared.scheduleEdit(id: item.id, text: $0) }
                 if draft.isEmpty {
                     Text("Начните вводить текст…")
                         .font(.ui(.callout))
@@ -145,19 +144,8 @@ struct HistoryNoteView: View {
 
     // MARK: - Действия
 
-    private func scheduleSave(_ text: String) {
-        saveWork?.cancel()
-        let work = DispatchWorkItem { [id = item.id] in
-            HistoryStore.shared.replaceNoteText(id: id, text: text)
-        }
-        saveWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
-    }
-
     private func saveNow() {
-        saveWork?.cancel()
-        saveWork = nil
-        HistoryStore.shared.replaceNoteText(id: item.id, text: draft)
+        HistoryStore.shared.commitEdit(id: item.id)
     }
 
     /// Прячет Tranq и вставляет текст в приложение, которое стало активным.

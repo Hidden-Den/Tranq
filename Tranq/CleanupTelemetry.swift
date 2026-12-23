@@ -47,11 +47,17 @@ struct ModelTotals: Codable, Equatable {
     }
 }
 
+/// Номер попытки, внутри которой идёт код. Дочерние задачи его наследуют, поэтому поток ответа
+/// находит свою попытку без лишних параметров.
+enum TelemetryAttempt {
+    @TaskLocal static var id: UUID?
+}
+
 /// Телеметрия очистки: расход токенов, задержки и исходы. Данные остаются на машине.
 ///
-/// Открытая попытка одна: `begin` открывает её, `noteFirstToken` и `noteUsage` дополняют из потока,
-/// `finish` закрывает записью. Две очистки одновременно, например быстрая вторая диктовка при медленном API,
-/// смешают записи: пострадают только цифры телеметрии, сама диктовка не затрагивается.
+/// `begin` открывает попытку, `noteFirstToken` и `noteUsage` дополняют её из потока, `finish` закрывает записью.
+/// Попыток может быть несколько сразу: куски длинной речи и быстрая вторая диктовка. Какая из них своя,
+/// говорит `TelemetryAttempt.id`.
 @MainActor
 final class CleanupTelemetry: ObservableObject {
     static let shared = CleanupTelemetry()
@@ -74,7 +80,11 @@ final class CleanupTelemetry: ObservableObject {
         var records: [TelemetryRecord]
     }
 
-    private var attempt: Attempt?
+    private var attempts: [UUID?: Attempt] = [:]
+    private var attempt: Attempt? {
+        get { attempts[TelemetryAttempt.id] }
+        set { attempts[TelemetryAttempt.id] = newValue }
+    }
     private let storeURL: URL
 
     init(storeURL: URL = AppEnvironment.dataDirectory.appendingPathComponent("telemetry.json")) {

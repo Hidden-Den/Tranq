@@ -80,6 +80,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // Убирает файл сокета, чтобы следующий запуск и клиенты не видели мёртвый сокет
         MCPSocketServer.shared.stop()
+        // Правка и заметка последних долей секунды ещё ждут записи
+        HistoryStore.shared.flush()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

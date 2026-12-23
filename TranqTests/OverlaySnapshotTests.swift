@@ -25,7 +25,7 @@ struct OverlaySnapshotTests {
         ] + notices.map { .insertion(.pasted, appName: nil, notice: $0) } + [
             .insertion(.copied, appName: nil, notice: notices[0]),
             .cancelled(keptInHistory: false), .cancelled(keptInHistory: true),
-            .notRecognized, .unreadable, .microphoneDenied, .recordingFailed
+            .notRecognized(keptInHistory: false), .notRecognized(keptInHistory: true), .unreadable, .microphoneDenied, .recordingFailed
         ]
         let contents = [
             OverlayContent(phase: .recording), OverlayContent(phase: .recording, rule: "Telegram"),

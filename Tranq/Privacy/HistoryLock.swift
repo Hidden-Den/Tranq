@@ -2,7 +2,8 @@ import Combine
 import Foundation
 
 /// Правила замка истории. Системные уведомления и таймер живут в приложении
-/// и зовут чистые входы: `noteWindowVisibility`, `noteSystemWillSleep`, `noteSystemDidWake`, `tick`.
+/// и зовут чистые входы: `noteWindowVisibility`, `noteScreenLocked`, `noteSystemWillSleep`,
+/// `noteSystemDidWake`, `tick`.
 @MainActor
 final class HistoryLock: ObservableObject {
     /// Сколько окно может быть скрыто до запирания.
@@ -66,6 +67,9 @@ final class HistoryLock: ObservableObject {
         windowOnScreen = onScreen
         hiddenSince = onScreen ? nil : now()
     }
+
+    /// Экран заблокирован или сеанс отдан другому человеку, Mac при этом может не спать: запереть сразу.
+    func noteScreenLocked() { lock() }
 
     /// Mac засыпает: запереть сразу.
     func noteSystemWillSleep() { lock() }

@@ -59,7 +59,10 @@ extension HistoryMigration {
             guard waited <= 400 else { throw HistoryExportError.notUnlocked }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
-        let (state, items) = await MainActor.run { (store.lockState, store.items) }
+        let (state, items) = await MainActor.run { () -> (HistoryLockState, [TranscriptionItem]) in
+            store.commitPendingEdits()
+            return (store.lockState, store.items)
+        }
         guard state == .unlocked else { throw HistoryExportError.notUnlocked }
         return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {

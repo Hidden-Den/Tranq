@@ -49,11 +49,11 @@ public final class ThoughtSynthesizer {
         let resolvedBackend: CleanupBackend
         let modelName: String
         // Сроки считаются на кусок, а не на всю речь: у каждого куска свой размер
-        let deadlinesFor: (Int) -> CleanupDeadlines
+        let deadlinesFor: (_ characters: Int, _ parallel: Int) -> CleanupDeadlines
         if let backend {
             resolvedBackend = backend
             modelName = String(describing: type(of: backend))
-            deadlinesFor = { CleanupDeadlines.external(characters: $0, setting: settings.adaptiveTimeoutSeconds) }
+            deadlinesFor = { characters, _ in CleanupDeadlines.external(characters: characters, setting: settings.adaptiveTimeoutSeconds) }
         } else {
             switch settings.engine {
             case .airGapped:
@@ -71,7 +71,7 @@ public final class ThoughtSynthesizer {
                 }
                 resolvedBackend = LocalBackend(modelPath: SLMModelStore.shared.localFileURL(for: slmModel).path)
                 modelName = settings.localModel
-                deadlinesFor = { _ in CleanupDeadlines.local(setting: settings.adaptiveTimeoutSeconds) }
+                deadlinesFor = { CleanupDeadlines.local(setting: settings.adaptiveTimeoutSeconds, parallel: $1) }
 
             case .external:
                 guard AIProviderStore.shared.isConfigured else {
@@ -83,28 +83,26 @@ public final class ThoughtSynthesizer {
                 }
                 resolvedBackend = ExternalBackend(config: AIProviderStore.shared.config, telemetry: telemetry)
                 modelName = AIProviderStore.shared.config.model
-                deadlinesFor = { CleanupDeadlines.external(characters: $0, setting: settings.adaptiveTimeoutSeconds) }
+                deadlinesFor = { characters, _ in CleanupDeadlines.external(characters: characters, setting: settings.adaptiveTimeoutSeconds) }
             }
         }
 
         let store: CleanupTelemetry
         if let telemetry { store = telemetry } else { store = await CleanupTelemetry.shared }
+        let pieces = TranscriptChunker.chunks(stageOne)
+        let parallel = min(max(1, resolvedBackend.maxParallelPieces), pieces.count)
         let piece = { (piece: String) async -> CleanupResult in
             await self.cleanPiece(
                 piece, level: level, firedSpellings: firedSpellings, language: language,
-                backend: resolvedBackend, modelName: modelName, deadlines: deadlinesFor(piece.count),
+                backend: resolvedBackend, modelName: modelName, deadlines: deadlinesFor(piece.count, parallel),
                 store: store, noteId: noteId
             )
         }
 
-        let pieces = TranscriptChunker.chunks(stageOne)
         guard pieces.count > 1 else { return await piece(stageOne) }
 
-        // Длинная речь по кускам и по очереди: телеметрия держит одну текущую попытку,
-        // параллельные куски перемешали бы замеры
-        AppLogger.shared.info("Pipeline", "Этап 2: длинная речь, кусков: \(pieces.count)", details: "\(stageOne.count) симв.")
-        var results: [CleanupResult] = []
-        for text in pieces { results.append(await piece(text)) }
+        AppLogger.shared.info("Pipeline", "Этап 2: длинная речь, кусков: \(pieces.count)", details: "\(stageOne.count) симв., одновременно \(parallel)")
+        let results = await Self.mapInOrder(pieces, limit: parallel, piece)
 
         let cleaned = results.filter { $0.fallback == nil }.count
         // Не прошёл ни один кусок: всё как при одном запросе, текст этапа 1 и первая причина
@@ -113,6 +111,27 @@ public final class ThoughtSynthesizer {
             AppLogger.shared.warn("Pipeline", "Этап 2: очищено кусков \(cleaned) из \(results.count)", details: "Остальные вставлены как сказаны")
         }
         return CleanupResult(text: results.map(\.text).joined(separator: "\n\n"), fallback: nil)
+    }
+
+    /// Обрабатывает куски одновременно, не больше `limit` сразу. Ответы стоят в порядке кусков,
+    /// в каком бы порядке они ни пришли.
+    static func mapInOrder<Output>(_ pieces: [String], limit: Int, _ work: @escaping (String) async -> Output) async -> [Output] {
+        await withTaskGroup(of: (Int, Output).self) { group in
+            var results = [Output?](repeating: nil, count: pieces.count)
+            var next = 0
+            func launch() {
+                guard next < pieces.count else { return }
+                let index = next
+                next += 1
+                group.addTask { (index, await work(pieces[index])) }
+            }
+            for _ in 0..<max(1, limit) { launch() }
+            while let (index, output) = await group.next() {
+                results[index] = output
+                launch()
+            }
+            return results.compactMap { $0 }
+        }
     }
 
     /// Абзацы ответа модели. Модель склеивает абзацы куска в один: замер 09.12.2026 на 302 кусках
@@ -145,6 +164,26 @@ public final class ThoughtSynthesizer {
     /// Очистка одного куска речи одним запросом. Любая проблема даёт сам кусок и причину:
     /// отказ по куску стоит одного абзаца, а не всей диктовки.
     private func cleanPiece(
+        _ stageOne: String,
+        level: CleanupLevel,
+        firedSpellings: [String],
+        language: DictionaryLanguage,
+        backend resolvedBackend: CleanupBackend,
+        modelName: String,
+        deadlines: CleanupDeadlines,
+        store: CleanupTelemetry,
+        noteId: UUID?
+    ) async -> CleanupResult {
+        // Свой номер попытки: куски идут одновременно, и замеры не должны перемешаться
+        await TelemetryAttempt.$id.withValue(UUID()) {
+            await requestPiece(
+                stageOne, level: level, firedSpellings: firedSpellings, language: language,
+                backend: resolvedBackend, modelName: modelName, deadlines: deadlines, store: store, noteId: noteId
+            )
+        }
+    }
+
+    private func requestPiece(
         _ stageOne: String,
         level: CleanupLevel,
         firedSpellings: [String],
