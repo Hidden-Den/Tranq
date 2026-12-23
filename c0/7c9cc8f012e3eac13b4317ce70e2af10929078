@@ -1,0 +1,22 @@
+scripts/eval-external.sh
+  s_46f68596615c23::t_e643c957d86f63 11,64
+TranqTests/Eval/PieceEvalTests.swift
+  s_46f68596615c23::t_e643c957d86f63 24,49,160-224
+  s_46f68596615c23::t_8279d20667c9c0 225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c07c9cc8f012e3eac13b4317ce70e2af10929078",
+  "prompts": {},
+  "sessions": {
+    "s_46f68596615c23": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7fabdc9-51d3-4d07-b759-30a4880406af",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
