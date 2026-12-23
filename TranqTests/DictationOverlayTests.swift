@@ -477,6 +477,22 @@ extension DictationOverlayTests {
         #expect(note.command == "исправь ошибки")
     }
 
+    /// Замена закончилась, когда уже идёт новая диктовка: окошко и рамка остаются за диктовкой.
+    @Test func lateReplaceLeavesNewDictationAlone() async throws {
+        let rig = Rig()
+        try await startEdit(rig)
+        rig.capture.stopRecording()
+        try await rig.wait { !rig.proposals.isEmpty }
+        rig.capture.startRecording()
+        rig.proposals[0].close(.replaced("правка \(UUID().uuidString)"))
+        #expect(rig.overlay.content.phase == .recording)
+        rig.capture.stopRecording()
+        try await rig.wait { rig.jobs.count == 1 }
+        rig.jobs[0].finish(.failure(.tooShort))
+        #expect(!rig.highlightOn)
+        #expect(!rig.presenter.isShown)
+    }
+
     @Test(arguments: [EditRefusal.nothingSelected, .secureInput, .tooLong, .unreadable]) func refusedSelectionDoesNotRecord(_ refusal: EditRefusal) async throws {
         let rig = Rig()
         rig.selection = .failure(refusal)

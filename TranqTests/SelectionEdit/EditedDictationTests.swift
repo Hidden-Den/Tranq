@@ -35,6 +35,13 @@ struct EditedDictationTests {
         #expect(store.items[0].sourceText == "Подними под в кубернетис сегодня.")
     }
 
+    /// Внутри другого слова совпадение не считается, целое слово рядом остаётся единственным.
+    @Test func wholeWordIsReplacedNextToLongerOne() {
+        let store = makeStore([dictation("Отчёты и «отчёт», порт 80", spoken: "с")])
+        store.recordEdit(of: "отчёт", result: "доклад", command: "к")
+        #expect(store.items.map(\.text) == ["Отчёты и «доклад», порт 80"])
+    }
+
     @Test func secondEditKeepsFirstProcessedText() {
         let store = makeStore([dictation("раз два", spoken: "ну раз два")])
         store.recordEdit(of: "раз два", result: "раз, два", command: "запятые")
@@ -52,6 +59,7 @@ struct EditedDictationTests {
             ([dictation("Привет, как дела", spoken: "с", ago: 3600)], "Привет"),
             ([dictation("отчёт и ещё отчёт", spoken: "с")], "отчёт"),
             ([dictation("отчёт готов", spoken: "с"), dictation("жду отчёт", spoken: "с")], "отчёт"),
+            ([dictation("транспорт приехал", spoken: "с")], "порт"),
             ([dictation("да и нет", spoken: "с")], "да"),
             ([TranscriptionItem(date: "d", text: "ручная заметка", duration: "—")], "ручная заметка")
         ]

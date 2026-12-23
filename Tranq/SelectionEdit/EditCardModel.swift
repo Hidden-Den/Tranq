@@ -30,6 +30,8 @@ final class EditCardModel: ObservableObject {
     @Published private(set) var isNotReplaced: Bool
     private(set) var isReplacing = false
     private var isClosed = false
+    /// Новая запись началась во время замены: после неудачи окно поверх неё не возвращается.
+    private var isInterrupted = false
 
     private let replace: (String) async -> Bool
     private let onClose: (EditOutcome) -> Void
@@ -43,8 +45,9 @@ final class EditCardModel: ObservableObject {
         self.replace = replace
         self.onClose = onClose
         text = proposal.result
-        removedMarks = EditDiff.removedRanges(from: proposal.selection.text, to: proposal.result)
-        marks = EditDiff.changedRanges(from: proposal.selection.text, to: proposal.result)
+        let changes = EditDiff.changes(from: proposal.selection.text, to: proposal.result)
+        removedMarks = changes.removed
+        marks = changes.added
     }
 
     /// `Return` и главная кнопка: заменить, а после неудачи скопировать.
@@ -60,6 +63,8 @@ final class EditCardModel: ObservableObject {
             guard !isClosed else { return }
             if replaced {
                 close(.replaced(new))
+            } else if isInterrupted {
+                close(.interrupted(new))
             } else {
                 isNotReplaced = true
                 setVisible(true)
@@ -74,7 +79,7 @@ final class EditCardModel: ObservableObject {
 
     func interrupt() {
         // Во время замены исход решает она: повторная запись в историю не нужна
-        guard !isReplacing else { return }
+        guard !isReplacing else { return isInterrupted = true }
         close(.interrupted(text))
     }
 

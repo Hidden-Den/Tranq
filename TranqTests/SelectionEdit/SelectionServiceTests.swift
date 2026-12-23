@@ -12,6 +12,9 @@ private final class FakeApp {
     var pasted: String?
     var front: pid_t = 7
     var secure = false
+    /// Сколько ⌘C остаются без ответа.
+    var ignoredCopies = 0
+    var sinceInput = TimeInterval.infinity
 
     init(_ answers: AccessibilitySelection...) {
         self.answers = answers
@@ -28,12 +31,14 @@ private final class FakeApp {
             readAccessibility: { [self] _ in answers.count > 1 ? answers.removeFirst() : answers[0] },
             sendCopy: { [self] _ in
                 copies += 1
+                if ignoredCopies > 0 { ignoredCopies -= 1; return }
                 guard let copied else { return }
                 pasteboard.clearContents()
                 pasteboard.setString(copied, forType: .string)
             },
             sendPaste: { [self] _ in pasted = pasteboard.string(forType: .string); return true },
             frontmostPid: { [self] in front }, isSecureInput: { [self] in secure },
+            secondsSinceInput: { [self] in sinceInput },
             copyTimeout: 0.1, pasteSettle: 0.05, focusReturn: 0
         )
     }
@@ -112,6 +117,49 @@ struct SelectionServiceTests {
         app.pasteboard.clearContents()
         app.pasteboard.setString("поздно", forType: .string)
         #expect(await app.returnsBuffer())
+    }
+
+    /// Человек сам скопировал после отказа: его текст не затирается.
+    @Test func ownCopyAfterRefusalSurvives() async throws {
+        let app = FakeApp(.silent(wakesUp: true))
+        #expect(await refusal(app) == .nothingSelected)
+        app.sinceInput = 0
+        app.pasteboard.clearContents()
+        app.pasteboard.setString("моё", forType: .string)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(app.pasteboard.string(forType: .string) == "моё")
+    }
+
+    /// Tranq сам записал текст в буфер, пока ждал опоздавшего ⌘C.
+    @Test func tranqCopyAfterRefusalSurvives() async throws {
+        let app = FakeApp(.silent(wakesUp: true))
+        #expect(await refusal(app) == .nothingSelected)
+        InsertionService.shared.copyToPasteboard(text: "правка", pasteboard: app.pasteboard)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(app.pasteboard.string(forType: .string) == "правка")
+    }
+
+    /// Сочетание нажали дважды подряд: чтения идут по очереди и не принимают текст друг друга за буфер.
+    @Test func overlappingReadsKeepBuffer() async throws {
+        let app = FakeApp(.silent(wakesUp: true))
+        app.copied = "выделено"
+        app.ignoredCopies = 1
+        let service = app.service()
+        async let first = service.read(FakeApp.target())
+        async let second = service.read(FakeApp.target())
+        let texts = await [first, second].compactMap { try? $0.get().text }
+        #expect(texts == ["выделено"])
+        #expect(app.isBufferIntact)
+    }
+
+    /// Новая правка сразу после замены: прежний буфер возвращается, а не вставленный текст.
+    @Test func readRightAfterReplaceKeepsBuffer() async throws {
+        let app = FakeApp(.silent(wakesUp: true))
+        app.copied = "слово"
+        let selection = SelectedText(text: "слово", target: FakeApp.target())
+        #expect(await app.service().replace(selection, with: "новое"))
+        #expect(try await app.service().read(FakeApp.target()).get().text == "слово")
+        #expect(app.isBufferIntact)
     }
 
     @Test func replacePastesAndReturnsBuffer() async throws {

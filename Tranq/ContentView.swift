@@ -484,7 +484,7 @@ struct ContentView: View {
                         itemToDelete = selected.id
                         showingDeleteAlert = true
                     }
-                    .id(selected.id)
+                    .id(HistoryNoteView.identity(of: selected))
                 } else {
                     emptyHistoryCard
                 }

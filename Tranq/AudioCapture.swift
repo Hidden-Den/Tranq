@@ -216,11 +216,11 @@ final class AudioCapture: ObservableObject {
             switch outcome {
             case .replaced(let text):
                 self.saveEdit(proposal, text: text)
-                self.overlay.announce(.replaced, rule: Self.editLabel)
+                self.announceEdit(.replaced)
             case .copied(let text):
                 self.environment.copy(text)
                 self.saveEdit(proposal, text: text)
-                self.overlay.announce(.insertion(.copied, appName: nil, notice: nil), rule: Self.editLabel)
+                self.announceEdit(.insertion(.copied, appName: nil, notice: nil))
             case .interrupted(let text):
                 // Текст на экране не заменён, поэтому заметка диктовки остаётся как была
                 self.history.insert(TranscriptionItem(
@@ -231,6 +231,12 @@ final class AudioCapture: ObservableObject {
                 break
             }
         }
+    }
+
+    /// Замена могла закончиться, когда уже идёт новая запись: её окошко и рамка остаются за ней.
+    private func announceEdit(_ result: OverlayResult) {
+        guard !isRecording, !isEditing, !overlay.isVisible else { return }
+        overlay.announce(result, rule: Self.editLabel)
     }
 
     private func saveEdit(_ proposal: EditProposal, text: String) {

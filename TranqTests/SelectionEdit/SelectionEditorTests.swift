@@ -59,7 +59,7 @@ struct SelectionEditorTests {
     }
 
     private func marked(_ old: String, _ new: String) -> [String] {
-        EditDiff.changedRanges(from: old, to: new).map { (new as NSString).substring(with: $0) }
+        EditDiff.changes(from: old, to: new).added.map { (new as NSString).substring(with: $0) }
     }
 
     @Test func onlyChangedWordsAreMarked() {
@@ -71,8 +71,15 @@ struct SelectionEditorTests {
     }
 
     @Test func removedWordsAreFoundInSource() {
-        let removed = EditDiff.removedRanges(from: "ну вот раз два", to: "раз два").map { ("ну вот раз два" as NSString).substring(with: $0) }
+        let removed = EditDiff.changes(from: "ну вот раз два", to: "раз два").removed.map { ("ну вот раз два" as NSString).substring(with: $0) }
         #expect(removed == ["ну вот"])
+    }
+
+    /// Таблица из одних знаков: общее начало не считается, слишком большое сравнение пропускается.
+    @Test func hugeComparisonIsSkipped() {
+        let old = String(repeating: "1,", count: 1200), new = String(repeating: "2;", count: 1200)
+        #expect(EditDiff.changes(from: old, to: new) == EditDiff.Changes())
+        #expect(marked(old + "раз", old + "два") == ["два"])
     }
 
     @Test func rewrittenTextHasNoMarks() {
@@ -135,6 +142,33 @@ struct EditCardModelTests {
         #expect(outcomes().isEmpty)
         model.confirm()
         #expect(outcomes() == [.copied("стало")])
+    }
+
+    /// Новая запись во время замены: окно не возвращается поверх неё, текст уходит в историю.
+    @Test func recordingDuringFailedReplaceKeepsCardClosed() async {
+        let (model, outcomes, visible) = make([false])
+        model.confirm(); model.interrupt()
+        await settle()
+        #expect(outcomes() == [.interrupted("стало")])
+        #expect(!visible().contains(true))
+    }
+
+    /// Прежнее окно дождалось замены после открытия следующего и закрывает только себя.
+    @Test func lateReplaceDoesNotCloseNextCard() async {
+        let presenter = EditCardPresenter()
+        let selection = SelectedText(text: "было", target: .init(pid: 1, bundleIdentifier: nil, appName: "Т"))
+        var outcomes: [EditOutcome] = []
+        presenter.present(.init(selection: selection, command: "к", result: "первое"), isShown: false,
+                          replace: { _ in try? await Task.sleep(for: .milliseconds(20)); return true }, onClose: { outcomes.append($0) })
+        presenter.model?.confirm()
+        presenter.present(.init(selection: selection, command: "к", result: "второе"), isShown: false,
+                          replace: { _ in true }, onClose: { _ in })
+        for _ in 0..<100 where outcomes.isEmpty { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(outcomes == [.replaced("первое")])
+        #expect(presenter.model?.text == "второе")
+        #expect(presenter.panel != nil)
+        presenter.model?.cancel()
+        #expect(presenter.model == nil)
     }
 
     @Test func closingWithoutReplace() {

@@ -32,9 +32,12 @@ enum NoteText: Hashable {
 
 /// Экран выбранной заметки: одна строка управления, текст с правкой по клику и строка плеера.
 ///
-/// Создаётся заново для каждой заметки через `.id(item.id)`, поэтому черновик правки
-/// живёт в собственном состоянии, а запись правки ведёт `HistoryStore`.
+/// Создаётся заново для каждой заметки и после её правки голосом через `.id(HistoryNoteView.identity(of:))`,
+/// поэтому черновик правки живёт в собственном состоянии, а запись правки ведёт `HistoryStore`.
+/// Без пересоздания редактор с курсором показывал бы текст до правки голосом.
 struct HistoryNoteView: View {
+    static func identity(of item: TranscriptionItem) -> String { item.id.uuidString + (item.command ?? "") }
+
     let item: TranscriptionItem
     let onDelete: () -> Void
 
@@ -78,11 +81,6 @@ struct HistoryNoteView: View {
         .onAppear { playback.prepare(for: item.id) }
         .onDisappear { saveNow() }
         .onChange(of: shown) { _ in saveNow() }
-        // Открытую заметку исправили голосом: черновик на экране уже старый
-        .onChange(of: item.command) { _ in
-            draft = item.text
-            shown = .result
-        }
     }
 
     // MARK: - Строка управления

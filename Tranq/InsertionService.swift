@@ -47,6 +47,7 @@ public final class InsertionService {
     /// Помещение текста в буфер с системными флагами transient (скрытие из менеджеров буфера)
     /// - Parameter pb: целевой буфер; тесты передают именованный буфер, чтобы не трогать системный
     public func copyToPasteboard(text: String, markTransient: Bool = true, pasteboard pb: NSPasteboard = .general) {
+        LateCopyWatch.cancel(pb)
         pb.clearContents()
 
         if markTransient {

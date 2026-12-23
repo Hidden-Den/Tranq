@@ -2,49 +2,55 @@ import Foundation
 
 /// Что изменилось в тексте. По этому окно показывает правки цветом.
 enum EditDiff {
-    /// Места нового в `new`. Пусто, если текст переписан почти целиком: сплошной цвет не помогает.
-    static func changedRanges(from old: String, to new: String) -> [NSRange] {
-        compare(old, new).map { joined($0.added, in: new) } ?? []
-    }
-
-    /// Места убранного в `old`.
-    static func removedRanges(from old: String, to new: String) -> [NSRange] {
-        compare(old, new).map { joined($0.removed, in: old) } ?? []
-    }
-
-    // MARK: - Сравнение
-
-    private struct Comparison {
+    /// Места нового в `new` и убранного в `old`.
+    struct Changes: Equatable {
         var added: [NSRange] = []
         var removed: [NSRange] = []
     }
 
-    private static func compare(_ old: String, _ new: String) -> Comparison? {
+    /// Предел таблицы сравнения. Обычный текст в 2500 знаков укладывается с запасом, а таблица CSV или код
+    /// из одних знаков заняли бы главный поток надолго: такой текст показывается без пометок.
+    static let maxCells = 1_000_000
+
+    /// Пусто, если текст переписан почти целиком: сплошной цвет не помогает.
+    static func changes(from old: String, to new: String) -> Changes {
         let before = tokens(old), after = tokens(new)
-        guard !after.isEmpty else { return nil }
+        // Одинаковые начало и конец в таблицу не входят
+        var start = 0
+        while start < min(before.count, after.count), before[start].text == after[start].text { start += 1 }
+        var tail = 0
+        while tail < min(before.count, after.count) - start,
+              before[before.count - 1 - tail].text == after[after.count - 1 - tail].text { tail += 1 }
+        let oldPart = Array(before[start..<(before.count - tail)]), newPart = Array(after[start..<(after.count - tail)])
+        guard oldPart.count * newPart.count <= maxCells else { return Changes() }
+
+        var result = Changes()
+        var changedWords = 0
+        let width = newPart.count + 1
         // Наибольшая общая последовательность: порядок важен, поэтому сравнение множеств не годится
-        var length = Array(repeating: Array(repeating: 0, count: after.count + 1), count: before.count + 1)
-        for i in before.indices.reversed() {
-            for j in after.indices.reversed() {
-                length[i][j] = before[i].text == after[j].text ? length[i + 1][j + 1] + 1 : max(length[i + 1][j], length[i][j + 1])
+        var length = [Int32](repeating: 0, count: (oldPart.count + 1) * width)
+        for i in oldPart.indices.reversed() {
+            for j in newPart.indices.reversed() {
+                length[i * width + j] = oldPart[i].text == newPart[j].text
+                    ? length[(i + 1) * width + j + 1] + 1
+                    : max(length[(i + 1) * width + j], length[i * width + j + 1])
             }
         }
-        var result = Comparison()
-        var (i, j, changedWords) = (0, 0, 0)
-        while i < before.count || j < after.count {
-            if i < before.count, j < after.count, before[i].text == after[j].text {
+        var (i, j) = (0, 0)
+        while i < oldPart.count || j < newPart.count {
+            if i < oldPart.count, j < newPart.count, oldPart[i].text == newPart[j].text {
                 i += 1; j += 1
-            } else if i < before.count, j == after.count || length[i + 1][j] >= length[i][j + 1] {
-                result.removed.append(before[i].range)
+            } else if i < oldPart.count, j == newPart.count || length[(i + 1) * width + j] >= length[i * width + j + 1] {
+                result.removed.append(oldPart[i].range)
                 i += 1
             } else {
-                result.added.append(after[j].range)
-                if after[j].isWord { changedWords += 1 }
+                result.added.append(newPart[j].range)
+                if newPart[j].isWord { changedWords += 1 }
                 j += 1
             }
         }
-        let words = after.filter(\.isWord).count
-        return changedWords * 10 > words * 7 ? nil : result
+        guard changedWords * 10 <= after.filter(\.isWord).count * 7 else { return Changes() }
+        return Changes(added: joined(result.added, in: new), removed: joined(result.removed, in: old))
     }
 
     /// Соседние пометки через пробел читаются одной.

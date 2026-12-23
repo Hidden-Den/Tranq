@@ -43,6 +43,37 @@ struct PasteboardSnapshot {
     }
 }
 
+/// Очередь действий с буфером: два чтения или чтение во время замены приняли бы чужой текст за прежний буфер.
+@MainActor
+private enum PasteboardQueue {
+    private static var last: [NSPasteboard.Name: Task<Void, Never>] = [:]
+
+    @discardableResult
+    static func add<T>(_ pasteboard: NSPasteboard, _ work: @escaping @MainActor () async -> T) -> Task<T, Never> {
+        let previous = last[pasteboard.name]
+        let task = Task { @MainActor in
+            await previous?.value
+            return await work()
+        }
+        last[pasteboard.name] = Task { _ = await task.value }
+        return task
+    }
+}
+
+/// Ожидание опоздавшего ⌘C. Прекращается, как только Tranq сам пишет в тот же буфер.
+enum LateCopyWatch {
+    private static let lock = NSLock()
+    private static var tasks: [NSPasteboard.Name: Task<Void, Never>] = [:]
+
+    static func start(_ pasteboard: NSPasteboard, _ task: Task<Void, Never>) {
+        lock.withLock { tasks.updateValue(task, forKey: pasteboard.name) }?.cancel()
+    }
+
+    static func cancel(_ pasteboard: NSPasteboard) {
+        lock.withLock { tasks.removeValue(forKey: pasteboard.name) }?.cancel()
+    }
+}
+
 /// Ответ Accessibility о выделении.
 enum AccessibilitySelection: Equatable {
     case text(String, range: NSRange?, bounds: CGRect?, isEditable: Bool)
@@ -71,6 +102,11 @@ struct SelectionService {
     var sendPaste: (pid_t) -> Bool = { InsertionService.shared.postCommand(.paste, to: $0) }
     var frontmostPid: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     var isSecureInput: () -> Bool = { InsertionService.shared.isSecureInputActive }
+    /// Сколько секунд назад человек нажал клавишу или кнопку мыши. Отправленные программой ⌘C сюда не входят.
+    var secondsSinceInput: () -> TimeInterval = {
+        [CGEventType.keyDown, .leftMouseDown, .rightMouseDown]
+            .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+    }
     var copyTimeout: TimeInterval = 0.3
     /// Сколько приложению нужно, чтобы забрать текст из буфера после ⌘V.
     var pasteSettle: TimeInterval = 0.8
@@ -114,18 +150,23 @@ struct SelectionService {
     func replace(_ selection: SelectedText, with text: String) async -> Bool {
         // Окно с результатом только что закрылось: приложению нужно вернуть себе клавиатуру
         await nap(focusReturn)
-        guard frontmostPid() == selection.target.pid, !isSecureInput(), await isStillSelected(selection),
-              frontmostPid() == selection.target.pid else { return false }
+        guard frontmostPid() == selection.target.pid, !isSecureInput(), await isStillSelected(selection) else { return false }
+        return await PasteboardQueue.add(pasteboard) { paste(text, to: selection.target.pid) }.value
+    }
+
+    private func paste(_ text: String, to pid: pid_t) -> Bool {
+        // Пока подходила очередь, впереди могло оказаться другое приложение
+        guard frontmostPid() == pid, !isSecureInput() else { return false }
         let saved = PasteboardSnapshot(pasteboard)
         InsertionService.shared.copyToPasteboard(text: text, pasteboard: pasteboard)
         let ours = pasteboard.changeCount
-        guard sendPaste(selection.target.pid) else {
+        guard sendPaste(pid) else {
             saved.restore(to: pasteboard)
             return false
         }
-        let (pasteboard, settle) = (pasteboard, pasteSettle)
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(settle))
+        // Следующее чтение ждёт возврата буфера, иначе запомнило бы вставленный текст как прежний
+        PasteboardQueue.add(pasteboard) {
+            await nap(pasteSettle)
             // Человек успел скопировать своё: его буфер важнее прежнего
             if pasteboard.changeCount == ours { saved.restore(to: pasteboard) }
         }
@@ -154,20 +195,29 @@ struct SelectionService {
 
     /// Копирует выделенное и сразу возвращает прежний буфер. Пусто, если приложение ничего не скопировало.
     private func copySelection(from pid: pid_t) async -> String? {
+        await PasteboardQueue.add(pasteboard) { await copyNow(from: pid) }.value
+    }
+
+    private func copyNow(from pid: pid_t) async -> String? {
+        LateCopyWatch.cancel(pasteboard)
         let saved = PasteboardSnapshot(pasteboard)
         let before = pasteboard.changeCount
         sendCopy(pid)
-        let deadline = Date().addingTimeInterval(copyTimeout)
+        let sent = Date()
+        let deadline = sent.addingTimeInterval(copyTimeout)
         while pasteboard.changeCount == before, Date() < deadline { await nap(0.02) }
         guard pasteboard.changeCount != before else {
             // Медленное приложение может скопировать позже: прежний буфер вернётся и тогда
-            let pasteboard = pasteboard
-            Task { @MainActor in
+            LateCopyWatch.start(pasteboard, Task { @MainActor in
                 for _ in 0..<20 {
-                    try? await Task.sleep(for: .milliseconds(50))
-                    if pasteboard.changeCount != before { return saved.restore(to: pasteboard) }
+                    await nap(0.05)
+                    guard !Task.isCancelled else { return }
+                    guard pasteboard.changeCount != before else { continue }
+                    // После ⌘C человек сам нажимал клавиши или мышь: в буфере, вероятно, его текст
+                    if secondsSinceInput() > Date().timeIntervalSince(sent) { saved.restore(to: pasteboard) }
+                    return
                 }
-            }
+            })
             return nil
         }
         let text = pasteboard.string(forType: .string)

@@ -358,11 +358,25 @@ final class HistoryStore: ObservableObject {
             return (index, trimmed(result))
         }
         guard selected.count >= Self.minPartLength else { return nil }
-        let parts = recent(Self.partMatchAge).filter { items[$0].text.contains(selected) }
-        guard parts.count == 1, let index = parts.first else { return nil }
-        let pieces = items[index].text.components(separatedBy: selected)
-        guard pieces.count == 2 else { return nil }
-        return (index, pieces[0] + trimmed(result) + pieces[1])
+        let parts = recent(Self.partMatchAge).flatMap { index in
+            Self.wholeWordRanges(of: selected, in: items[index].text).map { (index, $0) }
+        }
+        guard parts.count == 1, let (index, range) = parts.first else { return nil }
+        return (index, items[index].text.replacingCharacters(in: range, with: trimmed(result)))
+    }
+
+    /// Места, где `part` стоит целыми словами: «порт» внутри «транспорт» не считается.
+    private static func wholeWordRanges(of part: String, in text: String) -> [Range<String.Index>] {
+        let isWord = { (c: Character?) in c.map { $0.isLetter || $0.isNumber } ?? false }
+        var found: [Range<String.Index>] = []
+        var start = text.startIndex
+        while let range = text.range(of: part, range: start..<text.endIndex) {
+            let before = range.lowerBound > text.startIndex ? text[text.index(before: range.lowerBound)] : nil
+            let after = range.upperBound < text.endIndex ? text[range.upperBound] : nil
+            if !(isWord(before) && isWord(part.first)), !(isWord(after) && isWord(part.last)) { found.append(range) }
+            start = range.upperBound
+        }
+        return found
     }
 
     func markAsRead(id: UUID) {
