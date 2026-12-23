@@ -68,10 +68,9 @@ struct EditableTextView: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let tv = notification.object as? NSTextView else { return }
             let newValue = tv.string
-            DispatchQueue.main.async {
-                self.parent.text = newValue
-                self.parent.onChange?(newValue)
-            }
+            // Сразу: за один оборот главного потока история могла бы запереться
+            parent.onChange?(newValue)
+            DispatchQueue.main.async { self.parent.text = newValue }
         }
     }
 }

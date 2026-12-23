@@ -28,6 +28,30 @@ struct SpokenTermTests {
         #expect(!GroundingValidator.soundsSpoken("RAG", words: ["рога"]))
     }
 
+    /// Диктовки декабря 2026: «дейта» верно стала Data, а вся фраза вставилась неочищенной.
+    @Test(arguments: ["дейта", "дэйта", "дейту", "дейты", "дейтой"])
+    func openSyllableTermIsAccepted(_ word: String) {
+        #expect(GroundingValidator.soundsSpoken("Data", words: [word]))
+    }
+
+    @Test func dataPhraseIsAccepted() {
+        accepts("Ну вот эту дейту надо сложить в отдельную таблицу", "Эту Data надо сложить в отдельную таблицу")
+        accepts("Короче дейта центр переехал в другой город", "Data-центр переехал в другой город")
+    }
+
+    /// Тот же скелет «тт», но другое слово: термин выдуман. Русские «файл» и «кейс» латиницей не пишутся.
+    @Test(arguments: [("Data", "дети"), ("Data", "тётя"), ("Data", "дед"), ("Data", "идти"), ("Data", "диета"),
+                      ("File", "файл"), ("Case", "кейс"), ("Beta", "бита"), ("Meta", "мята")])
+    func openSyllableDoesNotAcceptOtherWords(term: String, word: String) {
+        #expect(!GroundingValidator.soundsSpoken(term, words: [word]))
+    }
+
+    @Test func inventedDataIsStillRejected() {
+        guard case .rejected = validate("Дети опять разбросали игрушки по комнате", "Data опять разбросали игрушки по комнате") else {
+            Issue.record("выдуманный Data принят"); return
+        }
+    }
+
     @Test func termWrittenFromItsRussianSoundIsAccepted() {
         #expect(validate("Расскажи про линиар и как его настроить", "Расскажи про Linear и как его настроить")
                 == .valid(sanitizedText: "Расскажи про Linear и как его настроить"))

@@ -3,6 +3,9 @@
 
 Использование: eval-asr.py <набор> [--model gigaam.gguf] [--cli transcribe-cli] [--out каталог]
 
+По умолчанию берёт модель приложения и transcribe-cli той же версии движка,
+его собирает scripts/build-transcribe-cli.sh.
+
 Набор устроен как FLEURS: test.tsv и каталог audio/test с wav. В test.tsv семь
 колонок без заголовка: id, файл, исходный текст, нормализованный текст, буквы,
 число отсчётов при 16 кГц, пол диктора.
@@ -133,7 +136,12 @@ def main():
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
     if args.cli is None:
-        args.cli = ROOT / "Tranq" / ("whisper-cli" if args.model.suffix == ".bin" else "transcribe-cli")
+        args.cli = ROOT / ("Tranq/whisper-cli" if args.model.suffix == ".bin" else "build/tools/transcribe-cli")
+    if not args.cli.exists():
+        hint = "" if args.model.suffix == ".bin" else ", соберите его: scripts/build-transcribe-cli.sh"
+        ap.error(f"нет {args.cli}{hint}")
+    if not args.model.exists():
+        ap.error(f"нет модели {args.model}, скачайте её: scripts/fetch-deps.sh")
 
     out = args.out or args.dataset / f"run-{args.model.stem}"
     out.mkdir(parents=True, exist_ok=True)

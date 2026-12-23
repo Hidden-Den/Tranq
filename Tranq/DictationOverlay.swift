@@ -56,8 +56,9 @@ extension OverlayResult {
               duration: keptInHistory ? noteDuration : shortDuration)
     }
 
-    static var notRecognized: OverlayResult {
-        .init(kind: .failure, title: String(localized: "Речь не распознана"), duration: failureDuration)
+    static func notRecognized(keptInHistory: Bool) -> OverlayResult {
+        .init(kind: .failure, title: String(localized: "Речь не распознана"),
+              detail: keptInHistory ? String(localized: "Запись в истории") : nil, duration: failureDuration)
     }
 
     static var unreadable: OverlayResult {

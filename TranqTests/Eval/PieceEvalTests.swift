@@ -21,6 +21,7 @@ import Foundation
 ///   TRANQ_PIECE_EVAL_REPLAY необязательно: прежний отчёт; модель не зовётся, его ответы
 ///                           заново проходят валидатор. Так правка валидатора сравнивается
 ///                           на тех же самых текстах
+///   TRANQ_PIECE_EVAL_LONG=1 вместо кусков меряет длинные диктовки целиком: по очереди и одновременно
 /// Запуск: scripts/eval-external.sh
 struct PieceEvalTests {
     struct Row: Codable {
@@ -45,6 +46,7 @@ struct PieceEvalTests {
 
     @Test(.timeLimit(.minutes(30))) func liveExternalPieces() async throws {
         let env = ProcessInfo.processInfo.environment
+        guard env["TRANQ_PIECE_EVAL_LONG"] != "1" else { return }
         let level = Self.level(env)
         if let replayPath = env["TRANQ_PIECE_EVAL_REPLAY"], let outPath = env["TRANQ_PIECE_EVAL_OUT"] {
             try replay(from: replayPath, to: outPath, level: Self.level(env))
@@ -153,6 +155,72 @@ struct PieceEvalTests {
         }
 
         try write(rows, to: outPath)
+    }
+
+    struct LongRow: Codable {
+        let caseIndex: Int
+        let characters: Int
+        let pieces: Int
+        let parallel: Int
+        let sequentialSeconds: Double
+        let parallelSeconds: Double
+        /// Тексты совпали. У внешней модели ответы от запроса к запросу немного разные.
+        let sameText: Bool
+        let sameParagraphs: Bool
+        let failedPieces: Int
+    }
+
+    /// Тот же исполнитель, но с заданным числом одновременных кусков.
+    private struct Limited: CleanupBackend {
+        let inner: CleanupBackend
+        let maxParallelPieces: Int
+        func complete(system: String, user: String, deadlines: CleanupDeadlines) async throws -> String {
+            try await inner.complete(system: system, user: user, deadlines: deadlines)
+        }
+    }
+
+    /// Время всей очистки длинной диктовки боевым путём, до и после одновременных кусков.
+    @Test(.timeLimit(.minutes(10))) func longDictations() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["TRANQ_PIECE_EVAL_LONG"] == "1", let casesPath = env["TRANQ_PIECE_EVAL_CASES"],
+              let outPath = env["TRANQ_PIECE_EVAL_OUT"] else { return }
+        let backend: CleanupBackend
+        if let modelPath = env["TRANQ_PIECE_EVAL_LOCAL_MODEL"], !modelPath.isEmpty {
+            backend = LocalBackend(modelPath: modelPath)
+            try #require(await LocalLLMServer.shared.waitUntilReady(for: modelPath, timeout: 60))
+        } else {
+            guard let base = env["TRANQ_PIECE_EVAL_BASE"], let model = env["TRANQ_PIECE_EVAL_MODEL"],
+                  let key = env["TRANQ_PIECE_EVAL_KEY"], !key.isEmpty else { return }
+            backend = ExternalBackend(config: AIProviderConfig(baseURL: base, apiKey: key, model: model, providerID: "openrouter"))
+        }
+        let spoken = try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: casesPath)))
+        let store = await CleanupTelemetry(storeURL: FileManager.default.temporaryDirectory
+            .appendingPathComponent("long-eval-\(UUID().uuidString).json"))
+        let run = { (text: String, parallel: Int) async -> (String, Double) in
+            let started = Date()
+            let result = await ThoughtSynthesizer.shared.clean(
+                text, level: Self.level(env), targetBundleId: nil, firedSpellings: [], language: .ru,
+                backend: Limited(inner: backend, maxParallelPieces: parallel), telemetry: store)
+            return (result.text, Date().timeIntervalSince(started))
+        }
+        _ = await run("Ну короче давай перенесём встречу на четверг", 1)
+        var rows: [LongRow] = []
+        for (index, text) in spoken.enumerated() {
+            let pieces = TranscriptChunker.chunks(ThoughtSynthesizer.stageOne(text)).count
+            let parallel = min(backend.maxParallelPieces, pieces)
+            let failuresBefore = await store.records.filter { $0.outcome != .success }.count
+            let before = await run(text, 1)
+            let after = await run(text, parallel)
+            let paragraphs = { (text: String) in text.components(separatedBy: "\n\n").count }
+            rows.append(LongRow(
+                caseIndex: index, characters: text.count, pieces: pieces, parallel: parallel,
+                sequentialSeconds: before.1, parallelSeconds: after.1, sameText: before.0 == after.0,
+                sameParagraphs: paragraphs(before.0) == paragraphs(after.0),
+                failedPieces: await store.records.filter { $0.outcome != .success }.count - failuresBefore))
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted]
+        try encoder.encode(rows).write(to: URL(fileURLWithPath: outPath))
     }
 
     /// Прежние ответы модели заново через валидатор, без запросов.

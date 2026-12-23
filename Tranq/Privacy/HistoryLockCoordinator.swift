@@ -164,6 +164,7 @@ final class HistoryLockCoordinator: ObservableObject {
         lock.noteWindowVisibility(onScreen)
     }
 
+    func noteScreenLocked() { lock.noteScreenLocked() }
     func noteSystemWillSleep() { lock.noteSystemWillSleep() }
     func noteSystemDidWake() { lock.noteSystemDidWake() }
     func tick() { lock.tick() }

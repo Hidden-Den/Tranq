@@ -448,6 +448,7 @@ public struct GroundingValidator {
                 let spoken = Phonetics.transliterateToCyrillic($0)
                 return spoken == word || (spoken.count >= 4 && caseStem(spoken) == caseStem(word))
             }) { return true }
+            if wordKey.count == 2, matchesOpenSyllable(lower, word: word) { return true }
             guard wordKey.count >= 3 else { continue }
             for reading in readings {
                 let key = Phonetics.soundKey(reading)
@@ -461,6 +462,18 @@ public struct GroundingValidator {
             }
         }
         return false
+    }
+
+    /// Английское a в открытом слоге читается «эй»: Data это «дейта» и «дэйта», в падежах «дейту»,
+    /// «с дейтой». Нужны все буквы основы: скелет из двух согласных сам ничего не доказывает.
+    /// Немая e в конце сюда не входит, иначе «файл» и «кейс» сошли бы за File и Case,
+    /// а это русские слова, и латиницей их писать не надо.
+    private static func matchesOpenSyllable(_ term: String, word: String) -> Bool {
+        let reading = term.replacingOccurrences(of: #"a(?=[bcdfgklmnprstvz][aiou])"#, with: "ei", options: .regularExpression)
+        guard reading != term else { return false }
+        let stem = { (text: String) in text.replacingOccurrences(of: russianEnding, with: "", options: .regularExpression) }
+        let spoken = Phonetics.latinLetters(stem(word))
+        return spoken.count >= 4 && spoken == Phonetics.latinLetters(stem(Phonetics.transliterateToCyrillic(reading)))
     }
 
     /// Слово без конечных гласных, как основа для сверки падежей: «опере» и «опера» дают «опер».

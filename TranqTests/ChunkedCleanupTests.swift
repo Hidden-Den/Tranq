@@ -24,6 +24,37 @@ final class ScriptedBackend: CleanupBackend, @unchecked Sendable {
     }
 }
 
+/// Модель, которая принимает несколько кусков сразу и отвечает на первые позже, чем на последние.
+final class ParallelBackend: CleanupBackend, @unchecked Sendable {
+    let maxParallelPieces: Int
+    private let lock = NSLock()
+    private var active = 0
+    private var started = 0
+    private(set) var peak = 0
+    private let script: @Sendable (String) throws -> String
+    private let telemetry: CleanupTelemetry?
+
+    init(limit: Int, telemetry: CleanupTelemetry? = nil, _ script: @escaping @Sendable (String) throws -> String) {
+        self.maxParallelPieces = limit
+        self.telemetry = telemetry
+        self.script = script
+    }
+
+    func complete(system: String, user: String, deadlines: CleanupDeadlines) async throws -> String {
+        let order = lock.withLock { () -> Int in
+            active += 1; started += 1; peak = max(peak, active)
+            return started
+        }
+        defer { lock.withLock { active -= 1 } }
+        // Замер пишет дочерняя задача, как поток внешнего API
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { [telemetry] in await telemetry?.noteUsage(input: user.count, output: order, estimated: false) }
+        }
+        try await Task.sleep(nanoseconds: UInt64(max(1, 6 - order)) * 40_000_000)
+        return try script(user)
+    }
+}
+
 /// Очистка длинной речи по кускам. Каждый кусок проверяется валидатором отдельно,
 /// и отказ по куску стоит одного абзаца: он вставляется как сказан, остальные чистые.
 @MainActor
@@ -120,6 +151,61 @@ struct ChunkedCleanupTests {
         let result = await clean(short, backend: backend)
         #expect(backend.calls == [ThoughtSynthesizer.stageOne(short)])
         #expect(result.fallback == nil)
+    }
+
+    /// Куски идут одновременно, ответы приходят в обратном порядке, а абзацы стоят как сказаны.
+    @Test func parallelPiecesKeepOrder() async {
+        let pieces = TranscriptChunker.chunks(ThoughtSynthesizer.stageOne(long))
+        let backend = ParallelBackend(limit: 4) { Self.tidy($0) }
+        let result = await clean(long, backend: backend)
+        #expect(result.text == pieces.map(Self.tidy).joined(separator: "\n\n"))
+        #expect(backend.peak > 1)
+        #expect(backend.peak <= min(4, pieces.count))
+    }
+
+    @Test func parallelLimitIsRespected() async {
+        let pieces = (0..<7).map(String.init)
+        let counter = ParallelBackend(limit: 2) { $0 }
+        let result = await ThoughtSynthesizer.mapInOrder(pieces, limit: 2) { piece in
+            (try? await counter.complete(system: "", user: piece, deadlines: .local(setting: 6))) ?? "сбой"
+        }
+        #expect(result == pieces)
+        #expect(counter.peak == 2)
+    }
+
+    /// Отказ и сбой по одному куску при одновременной работе стоят только своего абзаца.
+    @Test func parallelFailureFallsBackAlone() async {
+        let pieces = TranscriptChunker.chunks(ThoughtSynthesizer.stageOne(long))
+        let result = await clean(long, backend: ParallelBackend(limit: 4) { piece in
+            if piece == pieces[0] { throw CleanupBackendError.timeout }
+            return Self.tidy(piece)
+        })
+        var expected = pieces.map(Self.tidy)
+        expected[0] = pieces[0]
+        #expect(result.text == expected.joined(separator: "\n\n"))
+        #expect(result.fallback == nil)
+    }
+
+    /// Замеры одновременных кусков не смешиваются: у каждого свой расход.
+    @Test func parallelPiecesAreMeasuredSeparately() async {
+        let pieces = TranscriptChunker.chunks(ThoughtSynthesizer.stageOne(long))
+        let store = makeStore()
+        _ = await clean(long, backend: ParallelBackend(limit: 4, telemetry: store) { Self.tidy($0) }, store: store)
+        #expect(store.records.count == pieces.count)
+        #expect(store.records.map(\.inputTokens).sorted() == pieces.map(\.count).sorted())
+        #expect(Set(store.records.map(\.outputTokens)).count == pieces.count)
+    }
+
+    /// Срок локального куска растёт вместе с числом соседей, у одиночного запроса он прежний.
+    @Test func localDeadlineCoversNeighbours() {
+        #expect(CleanupDeadlines.local(setting: 6).total == 6)
+        #expect(CleanupDeadlines.local(setting: 6, parallel: 2).total == 12)
+        #expect(ExternalBackend(config: AIProviderConfig(baseURL: "", apiKey: "", model: "", providerID: "")).maxParallelPieces == 4)
+    }
+
+    /// Модель с запасным llama-cli не запускается двумя копиями.
+    @Test func modelWithCLIFallbackStaysSequential() {
+        #expect(LocalBackend(modelPath: "/tmp/неизвестная.gguf").maxParallelPieces == 1)
     }
 
     /// Каждый кусок это отдельный запрос и отдельный замер.

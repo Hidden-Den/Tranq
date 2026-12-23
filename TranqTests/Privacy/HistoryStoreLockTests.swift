@@ -4,6 +4,7 @@
 //
 
 import Testing
+import Combine
 import Foundation
 @testable import Tranq
 
@@ -70,6 +71,96 @@ struct HistoryStoreLockTests {
         }
         #expect(!store.isReadingNotes)
         #expect(store.items.map(\.text) == ["первая"])
+    }
+
+    /// Правка, не дождавшаяся паузы в наборе, терялась: экран исчезал вместе с заметками.
+    @Test func editBeforeRelockIsSaved() async throws {
+        let directory = makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (store, vault) = makeStore(directory, state: .locked)
+        let id = store.addNote(text: "до правки")
+        await unlock(store)
+        try #require(store.items.map(\.id) == [id])
+
+        store.scheduleEdit(id: id, text: "после правки")
+        #expect(store.items.first?.text == "до правки")
+        store.applyLockState(.locked)
+        store.waitForIO()
+
+        #expect(store.items.isEmpty)
+        #expect(try vault.readNotes().map(\.text) == ["после правки"])
+    }
+
+    @Test func editIsSavedAfterPauseAndOnFlush() async throws {
+        let directory = makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = HistoryStore(directory: directory, saveDelay: 0, editDelay: 0.05)
+        let id = store.addNote(text: "0")
+        store.scheduleEdit(id: id, text: "1")
+        store.scheduleEdit(id: id, text: "2")
+        #expect(store.items.first?.text == "0")
+        for _ in 0..<300 where store.items.first?.text == "0" { try await Task.sleep(nanoseconds: 10_000_000) }
+        #expect(store.items.first?.text == "2")
+
+        store.scheduleEdit(id: id, text: "3")
+        store.flush()
+        #expect(HistoryStore(directory: directory).items.map(\.text) == ["3"])
+    }
+
+    /// Удалённая заметка не возвращается своей отложенной правкой.
+    @Test func editOfDeletedNoteIsDropped() throws {
+        let directory = makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = HistoryStore(directory: directory, saveDelay: 0)
+        let id = store.addNote(text: "0")
+        store.scheduleEdit(id: id, text: "1")
+        store.deleteItem(at: 0)
+        store.flush()
+        #expect(store.items.isEmpty)
+    }
+
+    /// «История пуста» мелькала на разблокировке: чтение должно кончаться не раньше, чем появятся заметки.
+    @Test func readingEndsOnlyWithNotesInPlace() async throws {
+        let directory = makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (store, _) = makeStore(directory, state: .locked)
+        store.addNote(text: "первая")
+        store.flush()
+        var seen: [HistoryListContent] = []
+        let watch = store.$isReadingNotes.combineLatest(store.$items).dropFirst().sink { reading, items in
+            seen.append(.resolve(isReading: reading, isSearching: false, isEmpty: items.isEmpty, hasQuery: false))
+        }
+        defer { watch.cancel() }
+        store.applyLockState(.unlocked)
+        let started = seen.lastIndex(of: .loading)
+        for _ in 0..<300 where store.isReadingNotes { try await Task.sleep(nanoseconds: 10_000_000) }
+        try #require(started != nil)
+        #expect(!seen[started!...].contains(.empty))
+        #expect(seen.last == .notes)
+    }
+
+    /// Стирание посреди чтения обрывает его: список не должен навсегда остаться в загрузке.
+    @Test func clearingWhileReadingEndsReading() {
+        let directory = makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (store, _) = makeStore(directory, state: .locked)
+        store.applyLockState(.unlocked)
+        store.clearAll()
+        #expect(!store.isReadingNotes)
+        store.flush()
+    }
+
+    @Test func listContentCoversEveryCase() {
+        #expect(HistoryListContent.resolve(isReading: true, isSearching: false, isEmpty: true, hasQuery: false) == .loading)
+        #expect(HistoryListContent.resolve(isReading: false, isSearching: true, isEmpty: true, hasQuery: true) == .loading)
+        #expect(HistoryListContent.resolve(isReading: false, isSearching: false, isEmpty: true, hasQuery: false) == .empty)
+        #expect(HistoryListContent.resolve(isReading: false, isSearching: false, isEmpty: true, hasQuery: true) == .nothingFound)
+        #expect(HistoryListContent.resolve(isReading: false, isSearching: false, isEmpty: false, hasQuery: false) == .notes)
+    }
+
+    private func unlock(_ store: HistoryStore) async {
+        store.applyLockState(.unlocked)
+        for _ in 0..<300 where store.isReadingNotes { try? await Task.sleep(nanoseconds: 10_000_000) }
     }
 
     @Test func unlockReadsNotesWrittenWhileLocked() async throws {

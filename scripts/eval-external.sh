@@ -8,6 +8,7 @@
 # по умолчанию боевой, 6 с; с большим сроком видно настоящее время каждого куска.
 # TRANQ_PIECE_EVAL_MAX_TOKENS в окружении занижает лимит ответа: так проверяется обрыв.
 # TRANQ_PIECE_EVAL_DICTIONARY=1 в окружении делает замены словаря до модели и после, как приложение.
+# TRANQ_PIECE_EVAL_LONG=1 в окружении меряет длинные диктовки целиком, куски по очереди и одновременно.
 # TRANQ_PIECE_EVAL_TONE=business или casual в окружении меряет уровень с тоном правила.
 #
 # --replay не зовёт модель: прежние ответы заново проходят валидатор. Так правка
@@ -60,6 +61,7 @@ env DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
   ${local_timeout:+TEST_RUNNER_TRANQ_PIECE_EVAL_TIMEOUT="$local_timeout"} \
   ${TRANQ_PIECE_EVAL_MAX_TOKENS:+TEST_RUNNER_TRANQ_PIECE_EVAL_MAX_TOKENS="$TRANQ_PIECE_EVAL_MAX_TOKENS"} \
   ${TRANQ_PIECE_EVAL_DICTIONARY:+TEST_RUNNER_TRANQ_PIECE_EVAL_DICTIONARY="$TRANQ_PIECE_EVAL_DICTIONARY"} \
+  ${TRANQ_PIECE_EVAL_LONG:+TEST_RUNNER_TRANQ_PIECE_EVAL_LONG="$TRANQ_PIECE_EVAL_LONG"} \
   ${TRANQ_PIECE_EVAL_TONE:+TEST_RUNNER_TRANQ_PIECE_EVAL_TONE="$TRANQ_PIECE_EVAL_TONE"} \
   xcodebuild test -project Tranq.xcodeproj -scheme Tranq -destination 'platform=macOS' \
     -only-testing:TranqTests/PieceEvalTests -derivedDataPath build/DerivedData-ci \

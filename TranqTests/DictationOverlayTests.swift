@@ -171,6 +171,50 @@ struct DictationOverlayTests {
         #expect(!rig.highlightOn)
     }
 
+    /// 20.11.2026: запись на 30 секунд дала пустой текст и удалилась. Теперь звук остаётся в истории.
+    @Test(arguments: [TranscriptionPipeline.Failure.nothingRecognized(audioSeconds: 30), .noRecognizer])
+    func longUnrecognizedRecordingIsKept(failure: TranscriptionPipeline.Failure) async throws {
+        let rig = Rig()
+        let known = Set(HistoryStore.shared.items.map(\.id))
+        rig.recorder.duration = 30
+        try await rig.dictate()
+        rig.jobs[0].finish(.failure(failure))
+
+        #expect(rig.result == .notRecognized(keptInHistory: true))
+        #expect(rig.result?.detail == String(localized: "Запись в истории"))
+        let added = HistoryStore.shared.items.filter { !known.contains($0.id) }
+        try #require(added.count == 1)
+        #expect(added[0].isUnrecognized)
+        #expect(added[0].isUnread == true)
+        #expect(HistoryStore.shared.hasAudio(for: added[0].id))
+        #expect(rig.inserted.isEmpty)
+    }
+
+    @Test(arguments: [(2.9, TranscriptionPipeline.Failure.nothingRecognized(audioSeconds: 2.9)), (30, .audioUnreadable), (30, .tooShort)])
+    func nothingToKeepLeavesNoNote(duration: TimeInterval, failure: TranscriptionPipeline.Failure) async throws {
+        let rig = Rig()
+        let count = HistoryStore.shared.items.count
+        rig.recorder.duration = duration
+        try await rig.dictate()
+        rig.jobs[0].finish(.failure(failure))
+        #expect(HistoryStore.shared.items.count == count)
+        #expect(rig.result != .notRecognized(keptInHistory: true))
+    }
+
+    /// Окошко обещало «Речь в истории», а при пустом ответе запись всё равно удалялась.
+    @Test func cancelledUnrecognizedRecordingIsKept() async throws {
+        let rig = Rig()
+        let known = Set(HistoryStore.shared.items.map(\.id))
+        rig.capture.startRecording()
+        rig.capture.cancelRecording()
+        for _ in 0..<200 where rig.jobs.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(rig.jobs.count == 1)
+        rig.jobs[0].finish(.failure(.nothingRecognized(audioSeconds: 5)))
+        let added = HistoryStore.shared.items.filter { !known.contains($0.id) }
+        try #require(added.count == 1)
+        #expect(HistoryStore.shared.hasAudio(for: added[0].id))
+    }
+
     @Test func recordingWithoutFileDoesNotHang() {
         let rig = Rig()
         rig.recorder.duration = nil

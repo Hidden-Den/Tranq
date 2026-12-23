@@ -114,8 +114,10 @@ public extension CleanupDeadlines {
 
     /// Локальная модель живёт по одному сроку, как и до разделения: замеров её разброса нет,
     /// а менять её поведение наугад значит ломать работающее.
-    static func local(setting: TimeInterval) -> CleanupDeadlines {
-        let total = max(6.0, setting)
+    /// Одновременные куски делят одну видеокарту, и каждый идёт дольше: срок растёт во столько же раз.
+    /// Дольше, чем по очереди, вся речь всё равно не ждёт.
+    static func local(setting: TimeInterval, parallel: Int = 1) -> CleanupDeadlines {
+        let total = max(6.0, setting) * Double(max(1, parallel))
         return CleanupDeadlines(firstToken: total, idle: total, total: total)
     }
 }
@@ -124,4 +126,10 @@ public extension CleanupDeadlines {
 /// `user` это сырой текст речи, исполнитель сам оборачивает его в `<transcript>`.
 public protocol CleanupBackend {
     func complete(system: String, user: String, deadlines: CleanupDeadlines) async throws -> String
+    /// Сколько кусков длинной речи можно отправить одновременно.
+    var maxParallelPieces: Int { get }
+}
+
+public extension CleanupBackend {
+    var maxParallelPieces: Int { 1 }
 }

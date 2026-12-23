@@ -387,13 +387,17 @@ struct ContentView: View {
             }.padding(.horizontal, 12).padding(.bottom, 8)
             ScrollView {
                 LazyVStack(spacing: 8) {
-                    if isSearching {
+                    switch HistoryListContent.resolve(isReading: historyStore.isReadingNotes, isSearching: isSearching,
+                                                      isEmpty: displayedHistory.isEmpty, hasQuery: !searchText.isEmpty) {
+                    case .loading:
                         ForEach(0..<4, id: \.self) { _ in
                             HistorySkeletonCard()
                         }
-                    } else if displayedHistory.isEmpty {
-                        Text(searchText.isEmpty ? LocalizedStringKey("История пуста") : LocalizedStringKey("Ничего не найдено")).font(.ui(.body)).foregroundColor(.uiMidGray).padding(.vertical, 20)
-                    } else {
+                    case .empty:
+                        Text("История пуста").font(.ui(.body)).foregroundColor(.uiMidGray).padding(.vertical, 20)
+                    case .nothingFound:
+                        Text("Ничего не найдено").font(.ui(.body)).foregroundColor(.uiMidGray).padding(.vertical, 20)
+                    case .notes:
                         ForEach(displayedHistory) { item in
                             Button {
                                 selectedItemId = item.id
@@ -632,6 +636,18 @@ struct HistorySkeletonCard: View {
     }
 }
 
+/// Что показывает список истории.
+enum HistoryListContent: Equatable {
+    case loading, empty, nothingFound, notes
+
+    /// Пока после разблокировки читаются конверты, список пуст, но история не пустая.
+    static func resolve(isReading: Bool, isSearching: Bool, isEmpty: Bool, hasQuery: Bool) -> HistoryListContent {
+        if isReading || isSearching { return .loading }
+        guard isEmpty else { return .notes }
+        return hasQuery ? .nothingFound : .empty
+    }
+}
+
 struct HistoryCard: View {
     let item: TranscriptionItem
     let isSelected: Bool
@@ -652,7 +668,11 @@ struct HistoryCard: View {
                 Spacer()
                 Text(item.duration).font(.ui(.micro)).foregroundColor(.uiMidGray)
             }
-            Text(item.text).font(.ui(.body)).foregroundColor(isSelected ? .uiInk : .uiInkSoft).lineLimit(2)
+            if item.isUnrecognized {
+                Text("Речь не распознана").font(.ui(.body)).foregroundColor(.uiMidGray).lineLimit(2)
+            } else {
+                Text(item.text).font(.ui(.body)).foregroundColor(isSelected ? .uiInk : .uiInkSoft).lineLimit(2)
+            }
         }
         .padding(12).background(isSelected ? Color.uiPaper : Color.clear).cornerRadius(UIRadius.md)
         .overlay(RoundedRectangle(cornerRadius: UIRadius.md).stroke(isSelected ? Color.uiHairline : Color.clear, lineWidth: 1))

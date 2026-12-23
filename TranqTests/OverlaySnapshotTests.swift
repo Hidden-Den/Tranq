@@ -25,7 +25,7 @@ struct OverlaySnapshotTests {
         ] + notices.map { .insertion(.pasted, appName: nil, notice: $0) } + [
             .insertion(.copied, appName: nil, notice: notices[0]),
             .cancelled(keptInHistory: false), .cancelled(keptInHistory: true),
-            .notRecognized, .unreadable, .microphoneDenied, .recordingFailed
+            .notRecognized(keptInHistory: false), .notRecognized(keptInHistory: true), .unreadable, .microphoneDenied, .recordingFailed
         ]
         let contents = [
             OverlayContent(phase: .recording), OverlayContent(phase: .recording, rule: "Telegram"),
@@ -50,6 +50,11 @@ struct OverlaySnapshotTests {
                 }
             }
             try save(frames.padding(16).background(theme == .aqua ? Color(hex: "#D3D9DE") : Color(hex: "#23292F")), 960, 440, theme, "highlight-\(name)")
+            let cards = VStack(spacing: 8) {
+                HistoryCard(item: TranscriptionItem(date: "23.12.2026, 12:00", text: "", duration: "30 сек", isUnread: true), isSelected: false)
+                HistoryCard(item: TranscriptionItem(date: "23.12.2026, 11:58", text: "Обычная заметка", duration: "4 сек"), isSelected: true)
+            }
+            try save(cards.padding(16).frame(width: 300).background(Color.uiSidebar), 300, 200, theme, "history-\(name)")
             try save(DictationSettingsSection().background(Color.uiPanel), 760, 760, theme, "settings-\(name)")
         }
     }

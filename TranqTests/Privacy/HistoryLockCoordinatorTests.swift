@@ -86,6 +86,24 @@ struct HistoryLockCoordinatorTests {
             .filter { $0.hasSuffix(".note") }.count
     }
 
+    /// Экран заблокирован, Mac не спит: история раньше оставалась открытой.
+    /// Уведомление своё, с настоящим именем тест запер бы и рабочую Tranq.
+    @Test func screenLockLocksHistory() async throws {
+        #expect(ScreenLockObserver.lockedName.rawValue == "com.apple.screenIsLocked")
+        let rig = makeRig(enabled: true)
+        defer { cleanup(rig) }
+        let name = Notification.Name("tranq.tests.screenIsLocked.\(UUID().uuidString)")
+        let monitor = HistoryLockSystemMonitor(coordinator: rig.coordinator, screenLockName: name, windowOnScreen: { true })
+        monitor.start()
+        await rig.coordinator.unlock()
+        #expect(rig.coordinator.state == .unlocked)
+
+        DistributedNotificationCenter.default().postNotificationName(name, object: nil, userInfo: nil, deliverImmediately: true)
+        await waitUntil { rig.coordinator.state == .locked }
+        #expect(rig.coordinator.state == .locked)
+        #expect(rig.store.items.isEmpty)
+    }
+
     @Test func disabledStaysOff() {
         let rig = makeRig(enabled: false)
         defer { cleanup(rig) }

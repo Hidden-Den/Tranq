@@ -19,6 +19,13 @@ final class LocalLLMServer {
         case ready
     }
 
+    /// Сколько запросов сервер обрабатывает сразу. Замер 23.12.2026 на M5 Pro, Gemma 4 E4B, четыре куска:
+    /// один слот 8,4 с, два 5,7 с, четыре 3,6 с, ответы совпали. Второй слот стоит 100 МБ памяти,
+    /// одиночный запрос не замедляет. Четыре не взяты: кусок тогда идёт почти 5 с при сроке 6 с.
+    static let slots = 2
+    /// Окно контекста делится между слотами поровну, поэтому задаётся на каждый.
+    private static let contextPerSlot = 4096
+
     private let idleStopSeconds: TimeInterval = 300
     private let startupTimeout: TimeInterval = 60
     private let queue = DispatchQueue(label: "tranq.llm-server")
@@ -210,8 +217,8 @@ final class LocalLLMServer {
             "--host", "127.0.0.1",
             "--port", String(freePort),
             "-ngl", "99",
-            "-c", "4096",
-            "--parallel", "1",
+            "-c", String(Self.contextPerSlot * Self.slots),
+            "--parallel", String(Self.slots),
             "--jinja",
             "--no-webui"
         ]

@@ -4996,6 +4996,22 @@
         }
       }
     },
+    "Запись в истории" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording kept in history"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запись в истории"
+          }
+        }
+      }
+    },
     "Запись не читается" : {
       "localizations" : {
         "en" : {

@@ -4,6 +4,11 @@ import Foundation
 struct LocalBackend: CleanupBackend {
     let modelPath: String
 
+    /// Запасной llama-cli грузит модель заново на каждый запуск: две копии в памяти не нужны.
+    var maxParallelPieces: Int {
+        LocalSynthServiceClient.shared.allowsCLIFallback(modelPath: modelPath) ? 1 : LocalLLMServer.slots
+    }
+
     func complete(system: String, user: String, deadlines: CleanupDeadlines) async throws -> String {
         switch await LocalSynthServiceClient.shared.synthesize(
             transcript: user, stylePrompt: system, modelPath: modelPath, timeout: deadlines.total
@@ -39,6 +44,8 @@ struct ExternalBackend: CleanupBackend {
     /// Сессия запроса. Подмена нужна тестам: они отдают поток без сети, своей сессией,
     /// не трогая общую регистрацию URLProtocol, глобальную на весь процесс.
     var session: URLSession = .shared
+    /// Трёхминутная диктовка это четыре куска. Больше одновременных запросов шлюзы режут кодом 429.
+    var maxParallelPieces: Int { 4 }
 
     func complete(system: String, user: String, deadlines: CleanupDeadlines) async throws -> String {
         do {

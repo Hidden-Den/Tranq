@@ -20,6 +20,13 @@ struct TranscriptionItem: Identifiable, Codable, Hashable {
         return spoken != text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Запись сохранена, но слов в ней не нашлось: в заметке только звук. У ручной заметки
+    /// длительности нет, а у стёртой человеком остаётся `spokenText`.
+    var isUnrecognized: Bool {
+        let isBlank = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return isBlank(text) && isBlank(spokenText ?? "") && duration != "—"
+    }
+
     func withText(_ newText: String) -> TranscriptionItem {
         TranscriptionItem(id: id, date: date, text: newText, duration: duration, speedup: speedup, isUnread: isUnread, spokenText: spokenText, createdAt: createdAt, fallbackReason: fallbackReason)
     }
@@ -90,6 +97,9 @@ final class HistoryStore: ObservableObject {
 
     private var isLoading = false
     private var pendingSave: DispatchWorkItem?
+    /// Правки из редактора, которые ждут паузы в наборе. Только с главного потока.
+    private var pendingEdits: [UUID: (text: String, commit: DispatchWorkItem)] = [:]
+    private let editDelay: TimeInterval
     private let ioQueue = DispatchQueue(label: "tranq.history.io", qos: .utility)
     private let saveDelay: TimeInterval
     private var vault: HistoryVault?
@@ -108,10 +118,11 @@ final class HistoryStore: ObservableObject {
     static var defaultDirectory: URL { AppEnvironment.dataDirectory }
 
     /// `directory` подменяется в тестах, чтобы не трогать настоящую историю пользователя.
-    init(directory: URL, saveDelay: TimeInterval = 0.5, vault: HistoryVault? = nil,
+    init(directory: URL, saveDelay: TimeInterval = 0.5, editDelay: TimeInterval = 0.4, vault: HistoryVault? = nil,
          lockState: HistoryLockState = .off) {
         self.directory = directory
         self.saveDelay = saveDelay
+        self.editDelay = editDelay
         self.vault = vault
         self.lockState = .off
         updateReadAccess()
@@ -139,6 +150,8 @@ final class HistoryStore: ObservableObject {
     /// `locked` и `keyUnavailable` сразу очищают `items`. `off` перечитывает `history.json`.
     /// `completion` зовётся на главном потоке, когда переход и все записи до него закончены.
     func applyLockState(_ state: HistoryLockState, completion: (() -> Void)? = nil) {
+        // Пока заметки ещё в памяти: после перехода писать недописанную правку некуда.
+        commitPendingEdits()
         generation += 1
         let current = generation
         pendingSave?.cancel()
@@ -171,7 +184,8 @@ final class HistoryStore: ObservableObject {
                 DispatchQueue.main.async { [weak self] in
                     defer { completion?() }
                     guard let self, self.generation == current else { return }
-                    self.isReadingNotes = false
+                    // После заметок: иначе список на миг показал бы пустую историю.
+                    defer { self.isReadingNotes = false }
                     switch result {
                     case .success(let loaded):
                         // Вставленное за время чтения уже записано отдельно и стоит первым.
@@ -317,9 +331,34 @@ final class HistoryStore: ObservableObject {
         DictionaryLearning.shared.learn(original: oldText, edited: text, noteId: id)
     }
 
+    /// Правка из редактора: пишется, когда набор затих на `editDelay`. Раньше ждал сам экран заметки,
+    /// и правка, не дождавшаяся паузы до запирания, терялась вместе с ним.
+    func scheduleEdit(id: UUID, text: String) {
+        pendingEdits[id]?.commit.cancel()
+        let commit = DispatchWorkItem { [weak self] in self?.commitEdit(id: id) }
+        pendingEdits[id] = (text, commit)
+        DispatchQueue.main.asyncAfter(deadline: .now() + editDelay, execute: commit)
+    }
+
+    /// Записывает отложенную правку заметки сейчас, если она есть.
+    func commitEdit(id: UUID) {
+        guard let edit = pendingEdits.removeValue(forKey: id) else { return }
+        edit.commit.cancel()
+        replaceNoteText(id: id, text: edit.text)
+    }
+
+    func commitPendingEdits() {
+        pendingEdits.keys.forEach(commitEdit)
+    }
+
+    private func dropEdit(id: UUID) {
+        pendingEdits.removeValue(forKey: id)?.commit.cancel()
+    }
+
     func deleteItem(at index: Int) {
         guard items.indices.contains(index) else { return }
         let item = items.remove(at: index)
+        dropEdit(id: item.id)
         deleteFiles(for: item.id)
     }
 
@@ -329,6 +368,9 @@ final class HistoryStore: ObservableObject {
         let vault = isSealed ? vault : nil
         // Чтение конвертов в полёте не должно вернуть стёртое.
         generation += 1
+        // Прерванное чтение уже не ответит, и список остался бы в загрузке.
+        isReadingNotes = false
+        pendingEdits.keys.forEach(dropEdit)
         items.removeAll()
         ioQueue.async { [self] in
             ids.forEach(deleteFilesSync)
@@ -490,6 +532,7 @@ final class HistoryStore: ObservableObject {
 
     /// Немедленно записывает отложенные изменения, например при выходе из приложения.
     func flush() {
+        commitPendingEdits()
         pendingSave?.perform()
         pendingSave?.cancel()
         pendingSave = nil
