@@ -69,11 +69,10 @@ final class EditCardPresenter {
     /// `isShown` выключают тесты: окно собирается и меняет размер, но на экране не появляется.
     func present(_ proposal: EditProposal, isShown: Bool = true, replace: @escaping (String) async -> Bool, onClose: @escaping (EditOutcome) -> Void) {
         dismiss()
-        var opened: EditCardModel?
+        weak var opened: EditCardModel?
         let model = EditCardModel(proposal: proposal, replace: replace) { [weak self] outcome in
             // Прежнее окно могло дождаться замены, когда уже открыто следующее
             if let self, self.model === opened { self.tearDown() }
-            opened = nil
             onClose(outcome)
         }
         let panel = makePanel(model)

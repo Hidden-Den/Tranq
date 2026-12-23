@@ -162,6 +162,19 @@ struct SelectionServiceTests {
         #expect(app.isBufferIntact)
     }
 
+    /// Чтение встало в очередь раньше, чем замена вернула буфер: оно ждёт возврата.
+    @Test func readQueuedDuringReplaceWaitsForBuffer() async throws {
+        let app = FakeApp(.silent(wakesUp: true))
+        app.copied = "слово"
+        let service = app.service()
+        async let first = service.replace(SelectedText(text: "слово", target: FakeApp.target()), with: "новое")
+        async let reads = [service.read(FakeApp.target()), service.read(FakeApp.target()), service.read(FakeApp.target())]
+        #expect(await first)
+        #expect(try await reads.map { try $0.get().text } == ["слово", "слово", "слово"])
+        #expect(app.pasted == "новое")
+        #expect(await app.returnsBuffer())
+    }
+
     @Test func replacePastesAndReturnsBuffer() async throws {
         let app = FakeApp(FakeApp.field("слово", at: 3))
         let selection = try await app.service().read(FakeApp.target()).get()

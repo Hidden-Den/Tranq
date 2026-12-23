@@ -151,26 +151,28 @@ struct SelectionService {
         // Окно с результатом только что закрылось: приложению нужно вернуть себе клавиатуру
         await nap(focusReturn)
         guard frontmostPid() == selection.target.pid, !isSecureInput(), await isStillSelected(selection) else { return false }
-        return await PasteboardQueue.add(pasteboard) { paste(text, to: selection.target.pid) }.value
+        // Ответ нужен сразу после ⌘V, а место в очереди занято до возврата буфера: иначе ждущее чтение
+        // запомнило бы вставленный текст как прежний
+        return await withCheckedContinuation { answer in
+            PasteboardQueue.add(pasteboard) { await paste(text, to: selection.target.pid) { answer.resume(returning: $0) } }
+        }
     }
 
-    private func paste(_ text: String, to pid: pid_t) -> Bool {
+    /// `onSent` вызывается один раз: ушла ли вставка.
+    private func paste(_ text: String, to pid: pid_t, onSent: (Bool) -> Void) async {
         // Пока подходила очередь, впереди могло оказаться другое приложение
-        guard frontmostPid() == pid, !isSecureInput() else { return false }
+        guard frontmostPid() == pid, !isSecureInput() else { return onSent(false) }
         let saved = PasteboardSnapshot(pasteboard)
         InsertionService.shared.copyToPasteboard(text: text, pasteboard: pasteboard)
         let ours = pasteboard.changeCount
         guard sendPaste(pid) else {
             saved.restore(to: pasteboard)
-            return false
+            return onSent(false)
         }
-        // Следующее чтение ждёт возврата буфера, иначе запомнило бы вставленный текст как прежний
-        PasteboardQueue.add(pasteboard) {
-            await nap(pasteSettle)
-            // Человек успел скопировать своё: его буфер важнее прежнего
-            if pasteboard.changeCount == ours { saved.restore(to: pasteboard) }
-        }
-        return true
+        onSent(true)
+        await nap(pasteSettle)
+        // Человек успел скопировать своё: его буфер важнее прежнего
+        if pasteboard.changeCount == ours { saved.restore(to: pasteboard) }
     }
 
     private func isStillSelected(_ selection: SelectedText) async -> Bool {
