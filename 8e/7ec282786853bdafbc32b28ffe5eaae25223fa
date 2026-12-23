@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_bb37952e1099f3::t_97d088ebfd3424 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8e7ec282786853bdafbc32b28ffe5eaae25223fa",
+  "prompts": {},
+  "sessions": {
+    "s_bb37952e1099f3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23e46e6b-2c64-49fa-b2aa-4087593bca30",
+        "model": "unknown"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
