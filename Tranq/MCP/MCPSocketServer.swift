@@ -4,7 +4,8 @@ import Foundation
 /// отдаёт каждую двери и пишет ответ обратно тому же клиенту. Протокол — `mcp/PROTOCOL.md`.
 ///
 /// Сокет живёт, пока запущено приложение, независимо от переключателей доступа: отказы выдаёт дверь.
-/// POSIX-сокеты выбраны ради прав `0600` без окна: файл появляется уже с ними благодаря `umask` вокруг `bind`.
+/// Права `0600` ставятся между `bind` и `listen`: до `listen` система отказывает всем подключениям,
+/// поэтому окна с более широкими правами нет. `umask` для этого не годится, он общий на весь процесс.
 ///
 /// Потоки: приём идёт на своей последовательной очереди, каждое соединение — отдельная задача
 /// на параллельной очереди, поэтому клиенты не ждут друг друга. Дверь сама уходит на главный поток
@@ -105,21 +106,19 @@ final class MCPSocketServer: @unchecked Sendable {
         }
         address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
 
-        // Файл сокета сразу появляется с правами 0600: окна с более широкими правами нет
-        let previousMask = umask(0o177)
         let bound = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
         let bindError = errno
-        umask(previousMask)
 
         guard bound == 0 else {
             AppLogger.shared.error("MCP", "Не удалось привязать сокет", details: "errno \(bindError): \(path)")
             Darwin.close(fd)
             return nil
         }
+        // Порядок важен: сначала права, потом приём подключений
         guard chmod(path, 0o600) == 0, listen(fd, 16) == 0 else {
             AppLogger.shared.error("MCP", "Не удалось открыть сокет", details: "errno \(errno): \(path)")
             Darwin.close(fd)

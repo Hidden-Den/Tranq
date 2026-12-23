@@ -244,8 +244,11 @@ struct OverlayPanelManagerTests {
         defer { manager.hide() }
         try await Task.sleep(for: .milliseconds(60))
         preferences.overlayPosition = .bottom
-        try await Task.sleep(for: .milliseconds(600))
         let panel = try #require(NSApp.windows.first { $0.frame.size == OverlayMetrics.panelSize && $0.isVisible })
+        // На загруженной машине анимация идёт дольше своих 0,22 с: ждём конца появления, а не время
+        for _ in 0..<200 where panel.alphaValue < 1 { try await Task.sleep(for: .milliseconds(50)) }
+        // Запас, чтобы идущее появление успело бы вернуть окошко, если бы сдвиг его не отменил
+        try await Task.sleep(for: .milliseconds(300))
         let screen = try #require(NSScreen.screens.first { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.midY)) })
         #expect(panel.frame.midY < screen.frame.midY)
         #expect(panel.alphaValue == 1)

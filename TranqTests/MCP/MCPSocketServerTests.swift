@@ -74,6 +74,37 @@ final class MCPSocketServerTests {
         #expect(info.st_mode & 0o777 == 0o600)
     }
 
+    /// `umask` общий на процесс: если менять его при открытии сокета, папки из соседних потоков
+    /// остаются без права входа, и запись в них падает.
+    @Test(.timeLimit(.minutes(1)))
+    func открытиеСокетаНеМеняетПраваЧужихПапок() async throws {
+        let door = await makeDoor()
+        let server = MCPSocketServer(path: socketPath)
+        let folder = root.appendingPathComponent("dirs", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        let opening = Task.detached {
+            while !Task.isCancelled {
+                server.start(door: door)
+                server.stop()
+            }
+        }
+        let broken = await Task.detached {
+            var broken = 0
+            for index in 0..<20_000 {
+                let path = folder.appendingPathComponent("\(index)").path
+                mkdir(path, 0o755)
+                var info = stat()
+                if lstat(path, &info) == 0, info.st_mode & 0o700 != 0o700 { broken += 1 }
+                rmdir(path)
+            }
+            return broken
+        }.value
+        opening.cancel()
+        await opening.value
+        #expect(broken == 0)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func двеОдновременныеСессииПолучаютСвоиОтветы() async throws {
         let server = await startServer()
