@@ -330,7 +330,7 @@ struct HistoryCard: View {
                 }
                 Text(HistoryDate.listLabel(item.date))
                 if item.command != nil {
-                    Text("· исправлено")
+                    Text(item.sourceText == nil ? "· новый текст" : "· исправлено")
                 }
             }
             .font(.ui(.footnote))

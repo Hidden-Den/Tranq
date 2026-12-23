@@ -49,6 +49,10 @@ struct DictationEnvironment {
         guard let backend = SelectionEditor.configuredBackend() else { throw CleanupBackendError.unavailable }
         return try await SelectionEditor.edit(text, command: command, backend: backend)
     }
+    var compose: (_ request: String) async throws -> String = { request in
+        guard let backend = SelectionEditor.configuredBackend() else { throw CleanupBackendError.unavailable }
+        return try await TextComposer.compose(request, backend: backend)
+    }
     var presentEdit: @MainActor (EditProposal, @escaping (EditOutcome) -> Void) -> Void = { proposal, onClose in
         EditCardPresenter.shared.present(proposal, replace: { await SelectionService().replace(proposal.selection, with: $0) }, onClose: onClose)
     }

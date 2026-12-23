@@ -1,6 +1,6 @@
 import Foundation
 
-/// Готовая правка: что было, что стало и по какой команде.
+/// Готовая правка: что было, что стало и по какой команде. Без выделения — новый текст и просьба.
 struct EditProposal: Equatable {
     let selection: SelectedText
     let command: String
@@ -45,7 +45,7 @@ final class EditCardModel: ObservableObject {
         self.replace = replace
         self.onClose = onClose
         text = proposal.result
-        let changes = EditDiff.changes(from: proposal.selection.text, to: proposal.result)
+        let changes = proposal.selection.isCursor ? .init() : EditDiff.changes(from: proposal.selection.text, to: proposal.result)
         removedMarks = changes.removed
         marks = changes.added
     }

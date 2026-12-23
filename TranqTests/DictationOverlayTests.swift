@@ -43,6 +43,8 @@ private final class Rig {
     var command: String? = "исправь ошибки"
     var edited: Result<String, CleanupBackendError> = .success("исправленный")
     var editDelay: Duration = .zero
+    var composed: Result<String, Error> = .success("новый текст")
+    var requests: [String] = []
     var proposals: [(proposal: EditProposal, close: (EditOutcome) -> Void)] = []
     var copied: [String] = []
     private(set) var overlay: DictationOverlay!
@@ -78,6 +80,12 @@ private final class Rig {
         environment.recognizeCommand = { [unowned self] _, _ in command }
         environment.edit = { [unowned self] _, _ in
             let answer = edited
+            try await Task.sleep(for: editDelay)
+            return try answer.get()
+        }
+        environment.compose = { [unowned self] request in
+            requests.append(request)
+            let answer = composed
             try await Task.sleep(for: editDelay)
             return try answer.get()
         }
@@ -353,7 +361,8 @@ struct OverlayResultTests {
                     "Микрофон недоступен", "Разрешите в настройках", "Запись не началась", "Обработка", "Обработано", "Overlay.Recognizing",
                     "Выделение", "Правка", "Исходный", "Заменить", "Не заменено", "Заменено", "⌘Z вернёт", "Выделите текст",
                     "Выделение не читается", "Попробуйте ещё раз", "Команда не распознана", "Не удалось исправить",
-                    "Исходный текст на месте", "Модель не настроена", "Текст слишком длинный", "Исправить выделенное",
+                    "Исходный текст на месте", "Модель не настроена", "Текст слишком длинный", "Исправить или написать",
+                    "Новый текст", "Вставить", "Не вставлено", "Не удалось написать", "Писать нечего", "Выделите текст или уточните просьбу",
                     "Шлюз недоступен", "Ошибка шлюза", "ИИ недоступен", "Ошибка ИИ", "ИИ не ответил", "ИИ не настроен",
                     "Монохром", "Лёд", "Синий", "Сирень", "Розовый", "Салатовый", "Цвет рамки", "Окно диктовки", "Сверху", "Снизу"] {
             let value = english.localizedString(forKey: key, value: nil, table: nil)
@@ -493,7 +502,7 @@ extension DictationOverlayTests {
         #expect(!rig.presenter.isShown)
     }
 
-    @Test(arguments: [EditRefusal.nothingSelected, .secureInput, .tooLong, .unreadable]) func refusedSelectionDoesNotRecord(_ refusal: EditRefusal) async throws {
+    @Test(arguments: [EditRefusal.secureInput, .tooLong, .unreadable]) func refusedSelectionDoesNotRecord(_ refusal: EditRefusal) async throws {
         let rig = Rig()
         rig.selection = .failure(refusal)
         rig.capture.startEditing()
@@ -525,15 +534,99 @@ extension DictationOverlayTests {
         #expect(rig.sounds.filter { $0 == "start" }.count == 1)
     }
 
-    @Test func startedDictationWithoutSelectionIsDropped() async throws {
+    /// Модификатор нажат вторым, а выделения нет: идущая запись становится просьбой.
+    @Test func startedDictationWithoutSelectionBecomesRequest() async throws {
         let rig = Rig()
         rig.selection = .failure(.nothingSelected)
         rig.capture.startRecording()
         rig.capture.startEditing()
-        try await rig.wait { rig.result != nil }
-        #expect(rig.result == .editRefused(.nothingSelected))
-        #expect(!rig.capture.isRecording)
+        try await rig.wait { rig.overlay.content.rule == String(localized: "Новый текст") }
+        rig.capture.stopRecording()
+        try await rig.wait { !rig.proposals.isEmpty }
         #expect(rig.jobs.isEmpty)
+        #expect(rig.sounds.filter { $0 == "start" }.count == 1)
+    }
+
+    @Test func requestWithoutSelectionGoesToHistory() async throws {
+        let rig = Rig()
+        rig.selection = .failure(.nothingSelected)
+        rig.command = "напиши поздравление"
+        try await startEdit(rig)
+        #expect(rig.overlay.content == OverlayContent(phase: .recording, rule: String(localized: "Новый текст")))
+        rig.capture.stopRecording()
+        try await rig.wait { !rig.proposals.isEmpty }
+        #expect(rig.requests == ["напиши поздравление"])
+        #expect(rig.inserted.isEmpty)
+        let (proposal, close) = rig.proposals[0]
+        #expect(proposal.selection.isCursor)
+        #expect(proposal.result == "новый текст")
+        let text = "поздравление \(UUID().uuidString)"
+        close(.replaced(text))
+        #expect(rig.result == .insertion(.pasted, appName: "Заметки", notice: nil))
+        let note = try #require(HistoryStore.shared.items.first { $0.text == text })
+        #expect(note.command == "напиши поздравление")
+        // Без исходного и сказанного: в заметке один текст, а `list_dictations` её пропускает
+        #expect(note.sourceText == nil)
+        #expect(note.spokenText == nil)
+        #expect(NoteText.available(for: note) == [.result])
+    }
+
+    @Test func newTextIsNotInsertedWithoutConfirmation() async throws {
+        let copied = Rig()
+        copied.selection = .failure(.nothingSelected)
+        try await startEdit(copied)
+        copied.capture.stopRecording()
+        try await copied.wait { !copied.proposals.isEmpty }
+        let text = "копия \(UUID().uuidString)"
+        copied.proposals[0].close(.copied(text))
+        #expect(copied.copied == [text])
+        #expect(copied.result?.kind == .clipboard)
+
+        let cancelled = Rig()
+        cancelled.selection = .failure(.nothingSelected)
+        try await startEdit(cancelled)
+        cancelled.capture.stopRecording()
+        try await cancelled.wait { !cancelled.proposals.isEmpty }
+        let count = HistoryStore.shared.items.count
+        cancelled.proposals[0].close(.cancelled)
+        #expect(HistoryStore.shared.items.count == count)
+        #expect(cancelled.copied.isEmpty && cancelled.inserted.isEmpty)
+    }
+
+    @Test func failedRequestSaysWhy() async throws {
+        let answers: [(Error, OverlayResult)] = [
+            (CleanupBackendError.truncated, .composeFailed), (TextComposer.Refusal.nothingToWrite, .nothingToWrite)
+        ]
+        for (error, expected) in answers {
+            let rig = Rig()
+            rig.selection = .failure(.nothingSelected)
+            rig.composed = .failure(error)
+            try await startEdit(rig)
+            rig.capture.stopRecording()
+            try await rig.wait { rig.result != nil }
+            #expect(rig.result == expected)
+            #expect(rig.proposals.isEmpty)
+        }
+    }
+
+    @Test func escapeCancelsRequestAndWaiting() async throws {
+        let recording = Rig()
+        recording.selection = .failure(.nothingSelected)
+        try await startEdit(recording)
+        recording.capture.cancelRecording()
+        #expect(recording.result == .cancelled(keptInHistory: false))
+        #expect(recording.requests.isEmpty)
+
+        let waiting = Rig()
+        waiting.selection = .failure(.nothingSelected)
+        waiting.editDelay = .milliseconds(80)
+        try await startEdit(waiting)
+        waiting.capture.stopRecording()
+        try await waiting.wait { waiting.overlay.content.phase == .editing }
+        waiting.capture.cancelRecording()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(waiting.result == .cancelled(keptInHistory: false))
+        #expect(waiting.proposals.isEmpty)
     }
 
     @Test func releaseWhileReadingStartsNothing() async throws {
