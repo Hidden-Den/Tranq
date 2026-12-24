@@ -2,14 +2,14 @@ import Foundation
 import AVFoundation
 import AppKit
 
-// MARK: - Кастомная акустическая айдентика
+// MARK: - Звуки
 struct SoundEffect {
-    static func playStart() { LuxurySoundSynth.shared.playStart() }
-    static func playSuccess() { LuxurySoundSynth.shared.playSuccess() }
-    static func playCancel() { LuxurySoundSynth.shared.playCancel() }
-    static func playCopy() { LuxurySoundSynth.shared.playCopy() }
-    static func playDelete() { LuxurySoundSynth.shared.playDelete() }
-    static func playWarning() { LuxurySoundSynth.shared.playWarning() }
+    static func playStart() { AppSoundPlayer.shared.play(.start) }
+    static func playSuccess() { AppSoundPlayer.shared.play(.success) }
+    static func playCancel() { AppSoundPlayer.shared.play(.cancel) }
+    static func playCopy() { AppSoundPlayer.shared.play(.copy) }
+    static func playDelete() { AppSoundPlayer.shared.play(.delete) }
+    static func playWarning() { AppSoundPlayer.shared.play(.warning) }
 }
 
 /// Координатор диктовки: запись, запуск конвейера и вставка результата.
