@@ -1,22 +1,24 @@
 import SwiftUI
 import AppKit
 
-/// Какой из текстов заметки показан. У правленой диктовки их три: распознанный, обработанный и итог.
+/// Какой из текстов заметки показан. У диктовки с 24.12.2026 их всегда три: распознанный, обработанный и итог.
+/// Набор у новых не зависит от того, совпали ли они: иначе непонятно, почему у одной заметки три текста, а у другой один.
 enum NoteText: Hashable {
     case result, processed, spoken
 
     static func available(for item: TranscriptionItem) -> [NoteText] {
+        if item.keepsThreeTexts { return [.result, .processed, .spoken] }
         var texts: [NoteText] = [.result]
         if item.sourceText != nil { texts.append(.processed) }
         // У правки распознанный текст показывается всегда: по нему видно, где ошиблось распознавание
-        if item.isEditedDictation || item.showsSpokenToggle { texts.append(.spoken) }
+        if item.isDictation && item.sourceText != nil || item.showsSpokenToggle { texts.append(.spoken) }
         return texts
     }
 
     func title(for item: TranscriptionItem) -> LocalizedStringKey {
         switch self {
         case .result: return "Итог"
-        case .processed: return item.isEditedDictation ? "Обработано" : "Исходный"
+        case .processed: return item.isDictation ? "Обработано" : "Исходный"
         case .spoken: return "Сказано"
         }
     }
@@ -24,7 +26,7 @@ enum NoteText: Hashable {
     func text(of item: TranscriptionItem) -> String {
         switch self {
         case .result: return item.text
-        case .processed: return item.sourceText ?? ""
+        case .processed: return item.sourceText ?? item.text
         case .spoken: return item.spokenText ?? ""
         }
     }

@@ -33,7 +33,7 @@ Speech is recognized on-device by Sber's **GigaAM v4**; audio never leaves your 
 - **Per-app and per-site tone rules**, for example a business tone for work email.
 - **Term dictionary** with built-in packs and your own words. It learns from your edits.
 - **Insertion under the cursor** in any app, toggle or push-to-talk.
-- **History** with the final text, the raw transcript and the recording, optionally locked with Touch ID and encrypted on disk.
+- **History** with the final text, the processed text, the raw transcript and the recording, optionally locked with Touch ID and encrypted on disk.
 - **MCP access** for Claude Code, Cursor, Codex and other agents to extend your dictionary. Off by default.
 
 ## Install

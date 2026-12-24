@@ -317,7 +317,7 @@ struct MCPDoor: @unchecked Sendable {
             guard let spoken = item.spokenText,
                   !spoken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             guard let processed = item.sourceText else { return ["date": item.date, "spoken": spoken, "text": item.text] }
-            // Диктовку исправили голосом: `text` остаётся тем, что сделал Tranq
+            // Диктовку исправили голосом или руками: `text` остаётся тем, что сделал Tranq
             return ["date": item.date, "spoken": spoken, "text": processed, "edited": item.text]
         }
         return Array(items.prefix(limit))
