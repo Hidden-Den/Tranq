@@ -75,6 +75,8 @@ enum MeaningRestorer {
         where spoken[index].key == "нет" && ["и", "или"].contains(spoken[index - 1].key) {
             guard input[spoken[index].range.upperBound...].hasPrefix("?"),
                   matches[index] == nil, let before = matches[index - 2] else { continue }
+            // Дальше в ответе идёт то же, что в речи. Иначе слова переставлены, и хвост разорвал бы предложение
+            guard matches[(index - 1)...].lazy.compactMap({ $0 }).first ?? written.count == before + 1 else { continue }
             // Модель могла поставить хвост сама, но в другом месте предложения
             let near = written[max(0, before - 8)..<min(written.count, before + 3)]
             guard !near.contains(where: { $0.key == "ли" || $0.key == "нет" }) else { continue }
@@ -87,7 +89,7 @@ enum MeaningRestorer {
             if let letter = tail.firstIndex(where: { !$0.isWhitespace }) {
                 tail.replaceSubrange(letter...letter, with: tail[letter].uppercased())
             }
-            let phrase = input[spoken[index - 1].range.lowerBound..<spoken[index].range.upperBound]
+            let phrase = input[spoken[index - 1].range.lowerBound..<spoken[index].range.upperBound].lowercased()
             result.replaceSubrange(start..., with: " \(phrase)?" + tail)
             return result
         }
@@ -101,7 +103,7 @@ enum MeaningRestorer {
 
     /// Снимает «например» и кавычки, которых в речи не было.
     static func removingInventions(_ output: String, input: String) -> String {
-        var result = output
+        var result = input.contains(where: quotes.contains) ? output : removingQuotes(output)
         let spoken = input.lowercased()
         if !exampleSynonyms.contains(where: spoken.contains) {
             // Внутри фразы от пары запятых остаётся одна: «ему, например, накидай»
@@ -109,12 +111,20 @@ enum MeaningRestorer {
             result = result.replacingOccurrences(of: #"(?<=\s)например,?\s+"#, with: "", options: .regularExpression)
             result = removingLeadingExample(result)
         }
-        let quotes: Set<Character> = ["\"", "«", "»", "“", "”", "„"]
-        let added = result.filter(quotes.contains).count
-        // Непарный знак это дюймы, а не цитата
-        if added > 0, added.isMultiple(of: 2), !input.contains(where: quotes.contains) {
-            result.removeAll(where: quotes.contains)
+        return result
+    }
+
+    private static let quotes: Set<Character> = ["\"", "«", "»", "“", "”", "„"]
+
+    /// Прямая кавычка сразу после цифры это дюймы. Непарный знак тоже не цитата, такой ответ не трогается.
+    private static func removingQuotes(_ text: String) -> String {
+        let found = text.indices.filter { index in
+            guard quotes.contains(text[index]) else { return false }
+            return text[index] != "\"" || index == text.startIndex || !text[text.index(before: index)].isNumber
         }
+        guard found.count.isMultiple(of: 2) else { return text }
+        var result = text
+        for index in found.reversed() { result.remove(at: index) }
         return result
     }
 

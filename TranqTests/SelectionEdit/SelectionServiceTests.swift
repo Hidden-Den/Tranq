@@ -245,4 +245,16 @@ struct SelectionServiceTests {
             #expect(app.isBufferIntact)
         }
     }
+
+    /// Пока модель писала, в том же приложении выделили текст: новый стёр бы его.
+    @Test func newTextDoesNotReplaceLaterSelection() async {
+        for editable in [true, false] {
+            let app = FakeApp(FakeApp.field("важный абзац", editable: editable))
+            #expect(await !app.service().replace(.cursor(in: FakeApp.target()), with: "новое"))
+            #expect(app.pasted == nil)
+            #expect(app.isBufferIntact)
+        }
+        let spaces = FakeApp(FakeApp.field(" "))
+        #expect(await spaces.service().replace(.cursor(in: FakeApp.target()), with: "новое"))
+    }
 }

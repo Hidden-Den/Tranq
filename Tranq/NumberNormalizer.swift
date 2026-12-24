@@ -218,7 +218,9 @@ public struct NumberNormalizer {
             let first = tokens[start].word.lowercased()
             guard first == "раз" || first == "один" else { start += 1; continue }
             var end = start + 1
-            while end < tokens.count, units[tokens[end].word.lowercased()] ?? teens[tokens[end].word.lowercased()] == end - start + 1 {
+            while end < tokens.count, units[tokens[end].word.lowercased()] ?? teens[tokens[end].word.lowercased()] == end - start + 1,
+                  !tokens[end].separator.contains(where: \.isNewline),
+                  !tokens[end - 1].trailingPunctuation.contains(where: ".?!…".contains) {
                 end += 1
             }
             let isWhole = start == 0 && end == tokens.count && end - start == 2

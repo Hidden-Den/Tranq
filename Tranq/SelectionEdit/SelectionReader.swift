@@ -181,8 +181,13 @@ struct SelectionService {
 
     private func isReady(for selection: SelectedText) async -> Bool {
         guard selection.isCursor else { return await isStillSelected(selection) }
+        switch await readAccessibility(selection.target) {
         // Курсор могли переставить в поле пароля того же приложения
-        return await readAccessibility(selection.target) != .secure
+        case .secure: return false
+        // Пока модель писала, выделили текст: вставка стёрла бы его
+        case .text(let text, _, _, let isEditable): return isEditable && text.allSatisfy(\.isWhitespace)
+        case .empty, .silent: return true
+        }
     }
 
     private func isStillSelected(_ selection: SelectedText) async -> Bool {
