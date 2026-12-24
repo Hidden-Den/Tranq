@@ -1,0 +1,52 @@
+scripts/eval-compose.py
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 45-47
+  s_5ff1f4aa85b7fc::t_5cb1b6b524f1af 2,5,17-20,32,41-44,77,84
+  s_5ff1f4aa85b7fc::t_86447abe0f8ea6 21-22,33-40,74-76,79-80,86
+TranqTests/DictationOverlayTests.swift
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 365,612-622
+  s_5ff1f4aa85b7fc::t_9e6c7cd2d319d1 623-624
+scripts/eval-compose.jsonl
+  s_5ff1f4aa85b7fc::t_5cb1b6b524f1af 75
+  s_5ff1f4aa85b7fc::t_f8dac82d022d86 69-74,76-77,79-83
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 78
+  s_5ff1f4aa85b7fc::t_cf0102a6e69ba4 84-85
+Tranq/SelectionEdit/TextComposer.swift
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 18-26,35-54,71-72,75,82,93-94,101-102,109-110
+  s_5ff1f4aa85b7fc::t_e884f527e75e2f 69
+Tranq/AudioCapture.swift
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 201-205
+Tranq/DictationOverlay.swift
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 103-107
+TranqTests/SelectionEdit/TextComposerTests.swift
+  s_5ff1f4aa85b7fc::t_e19913f9238865 12,46
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 11,13-22,45,47-74,95-96
+Tranq/Localizable.xcstrings
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 5143-5158
+Tranq/NativeHotKeyManager.swift
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 44,354-355
+scripts/eval-compose-prompt.txt
+  s_5ff1f4aa85b7fc::t_e884f527e75e2f 7
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 9-10,13,20,31-32,39-40,47-48
+TranqTests/HotKeyTriggerTests.swift
+  s_5ff1f4aa85b7fc::t_bdaf2462ef7032 320
+CHANGELOG.md
+  s_5ff1f4aa85b7fc::t_aefbac7150c8f7 12-13
+docs/eval.md
+  s_5ff1f4aa85b7fc::t_41f307ccffbffd 99,108-109,114,118-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "956bf6fa7993247df31861916a91f296ce7e141d",
+  "prompts": {},
+  "sessions": {
+    "s_5ff1f4aa85b7fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c58ab11-741c-4d29-ae26-2c2628d4da3e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
