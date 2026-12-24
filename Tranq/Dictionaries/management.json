@@ -463,6 +463,23 @@
     },
     {
       "commonIn" : [
+        "en"
+      ],
+      "spelling" : "ad hoc",
+      "variants" : {
+        "en" : [
+
+        ],
+        "ru" : [
+          "ад хок",
+          "ад-хок",
+          "адхок",
+          "отхок"
+        ]
+      }
+    },
+    {
+      "commonIn" : [
 
       ],
       "spelling" : "Jira Service Management",

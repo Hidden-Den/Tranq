@@ -185,6 +185,9 @@ struct DictionaryIndex {
             if language == .ru, let form = formMatch(token.lower, table: table) {
                 emit(token.range, form.replacement, form.candidate.entryKey, form.candidate.variant, .variant)
                 handled.insert(i)
+            } else if language == .ru, let part = compoundMatch(token, text: text, table: table) {
+                emit(part.range, part.candidate.spelling, part.candidate.entryKey, part.candidate.variant, .variant)
+                handled.insert(i)
             } else if language == .en, let c = table.caseFix[token.lower] {
                 emit(token.range, c.spelling, c.entryKey, token.lower, .caseFix)
                 handled.insert(i)
@@ -428,6 +431,20 @@ struct DictionaryIndex {
                 phrase += tokens[k].lower
             }
             if joined, let c = bucket.phrases[phrase] { return (c, length) }
+        }
+        return nil
+    }
+
+    /// Термин в начале составного слова: «отхок-запросы» это «ad hoc-запросы». Берётся самое длинное
+    /// начало до дефиса, и только если само оно не обычное слово.
+    private func compoundMatch(_ token: Token, text: String, table: LanguageTable) -> (candidate: Candidate, range: Range<String.Index>)? {
+        var end = token.range.upperBound
+        while let hyphen = text[token.range.lowerBound..<end].lastIndex(of: "-") {
+            let head = text[token.range.lowerBound..<hyphen].lowercased()
+            if head.count >= 4, let candidate = table.exact[head]?.phrases[head], !checker.isCommonWord(head, language: .ru) {
+                return (candidate, token.range.lowerBound..<hyphen)
+            }
+            end = hyphen
         }
         return nil
     }

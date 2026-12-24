@@ -32,7 +32,9 @@ struct PieceEvalTests {
         let verdict: String
         let reason: String?
         /// Время ответа модели на кусок; нет в отчётах до 20.11.2026 и при повторе.
-        var seconds: Double? = nil
+        var seconds: Double?
+        /// Что вставлено после второго захода по половинам, если первый ответ отклонён.
+        var halves: String? = nil
     }
 
     /// Уровень замера: тон правила из окружения или чистая мысль.
@@ -111,6 +113,19 @@ struct PieceEvalTests {
             }
         }
 
+        // Один запрос по куску: модель, валидатор и правки ответа, как в приложении
+        let attempt = { (piece: String) async throws -> (result: ValidationResult, reply: String) in
+            let suspects = store.index?.termSuspects(in: piece, language: .ru) ?? []
+            let hint = store.termHint(suspects)
+            let prompt = hint.isEmpty ? system : system + "\n\n" + hint
+            let reply = ThoughtSynthesizer.stripThinkingTags(
+                from: try await backend.complete(system: prompt, user: piece, deadlines: deadlinesFor(piece.count)))
+            let result = GroundingValidator.validate(input: piece, output: reply, level: level,
+                                                     customTerms: customTerms, termSuspects: suspects)
+            guard case .valid(let text) = result else { return (result, reply) }
+            return (.valid(sanitizedText: dictionary(ThoughtSynthesizer.finishing(text, input: piece, level: level))), reply)
+        }
+
         let rows = try await withThrowingTaskGroup(of: Row.self) { group in
             var rows: [Row] = []
             var next = 0
@@ -119,25 +134,31 @@ struct PieceEvalTests {
                 let job = jobs[next]
                 next += 1
                 group.addTask {
-                    let suspects = store.index?.termSuspects(in: job.piece, language: .ru) ?? []
-                    let hint = store.termHint(suspects)
-                    let prompt = hint.isEmpty ? system : system + "\n\n" + hint
-                    let deadlines = deadlinesFor(job.piece.count)
                     let started = Date()
                     do {
-                        let reply = try await backend.complete(system: prompt, user: job.piece, deadlines: deadlines)
+                        let (result, reply) = try await attempt(job.piece)
                         let seconds = Date().timeIntervalSince(started)
-                        let cleaned = ThoughtSynthesizer.stripThinkingTags(from: reply)
-                        switch GroundingValidator.validate(input: job.piece, output: cleaned, level: level,
-                                                           customTerms: customTerms, termSuspects: suspects) {
+                        switch result {
                         case .valid(let text):
                             return Row(caseIndex: job.caseIndex, pieceIndex: job.pieceIndex, input: job.piece,
-                                       output: dictionary(ThoughtSynthesizer.restoringAnswer(
-                                           ThoughtSynthesizer.restoringParagraphs(text, input: job.piece), input: job.piece)),
-                                       verdict: "valid", reason: nil, seconds: seconds)
+                                       output: text, verdict: "valid", reason: nil, seconds: seconds)
                         case .rejected(let reason):
+                            // Приложение чистит отклонённый кусок по половинам: вердикт остаётся за первым
+                            // заходом, чтобы замеры сравнивались, а вставленный текст пишется рядом
+                            var inserted: String?
+                            if level == .clean, let halves = TranscriptChunker.halves(job.piece) {
+                                var texts: [String] = [], accepted = 0
+                                for half in [halves.first, halves.second] {
+                                    if case .valid(let text) = try await attempt(half).result {
+                                        texts.append(text); accepted += 1
+                                    } else {
+                                        texts.append(half)
+                                    }
+                                }
+                                if accepted > 0 { inserted = texts.joined(separator: halves.gap) }
+                            }
                             return Row(caseIndex: job.caseIndex, pieceIndex: job.pieceIndex, input: job.piece,
-                                       output: cleaned, verdict: "rejected", reason: reason, seconds: seconds)
+                                       output: reply, verdict: "rejected", reason: reason, seconds: seconds, halves: inserted)
                         }
                     } catch {
                         return Row(caseIndex: job.caseIndex, pieceIndex: job.pieceIndex, input: job.piece,
@@ -236,7 +257,7 @@ struct PieceEvalTests {
                                                customTerms: customTerms, termSuspects: suspects) {
             case .valid(let text):
                 return Row(caseIndex: row.caseIndex, pieceIndex: row.pieceIndex, input: row.input,
-                           output: ThoughtSynthesizer.restoringAnswer(text, input: row.input), verdict: "valid", reason: nil)
+                           output: ThoughtSynthesizer.finishing(text, input: row.input, level: level), verdict: "valid", reason: nil)
             case .rejected(let reason):
                 return Row(caseIndex: row.caseIndex, pieceIndex: row.pieceIndex, input: row.input,
                            output: output, verdict: "rejected", reason: reason)
