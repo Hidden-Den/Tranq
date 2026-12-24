@@ -1,0 +1,40 @@
+TranqTests/Eval/PieceEvalTests.swift
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 35-37,116-128,139,141,144,146-159,161,260
+Tranq/ThoughtSynthesizer.swift
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 146,151-153,157,159,164-176,190-197,199-211,214-216,274
+Tranq/MeaningRestorer.swift
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 1-176
+Tranq/Dictionary/DictionaryIndex.swift
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 188-190,438-447
+  s_5ff1f4aa85b7fc::t_fe11f5544731ef 448-451
+TranqTests/MeaningRestorerTests.swift
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 1-214
+Tranq/NumberNormalizer.swift
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 117-118,121-130,209-232
+  s_5ff1f4aa85b7fc::t_64fd925ee4187d 233-234
+TranqTests/ChunkedCleanupTests.swift
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 108-110,120-122
+Tranq/Dictionaries/management.json
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 466-480
+  s_5ff1f4aa85b7fc::t_c29cfaf3cd5f38 464-465
+Tranq/TranscriptChunker.swift
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 76-91
+CHANGELOG.md
+  s_5ff1f4aa85b7fc::t_173b00e2d10c4c 14-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ae505e45bb0af08370cf2052f0a62dc6b4d6668",
+  "prompts": {},
+  "sessions": {
+    "s_5ff1f4aa85b7fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c58ab11-741c-4d29-ae26-2c2628d4da3e",
+        "model": "unknown"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
