@@ -73,6 +73,22 @@ enum TranscriptChunker {
         }
     }
 
+    /// Две части речи с самой ровной границей между предложениями, граница абзаца важнее.
+    /// Каждая часть длиннее трёх слов: короче модель в приложении не видит. `nil`, если делить негде.
+    static func halves(_ text: String) -> (first: String, gap: String, second: String)? {
+        let units = self.units(text)
+        guard units.count > 1 else { return nil }
+        let join = { (range: Range<Int>) in
+            units[range].enumerated().map { $0.offset == 0 ? $0.element.text : $0.element.gap + $0.element.text }.joined()
+        }
+        let cuts = (1..<units.count).map { (index: $0, first: join(0..<$0), second: join($0..<units.count)) }
+            .filter { cut in [cut.first, cut.second].allSatisfy { $0.split(whereSeparator: \.isWhitespace).count > 3 } }
+        let paragraphCuts = cuts.filter { units[$0.index].startsParagraph }
+        guard let best = (paragraphCuts.isEmpty ? cuts : paragraphCuts)
+            .min(by: { abs($0.first.count - $0.second.count) < abs($1.first.count - $1.second.count) }) else { return nil }
+        return (best.first, units[best.index].gap, best.second)
+    }
+
     /// Предложения без пробелов между ними. Конец предложения это знак конца,
     /// за которым идёт пробел, или перевод строки: точка внутри «3.5» предложение не заканчивает.
     static func sentences(_ text: String) -> [String] {
