@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Замер нового текста по просьбе: 56 выдуманных и 12 контрольных, качество и время ответа.
+"""Замер нового текста по просьбе: 66 выдуманных и 17 контрольных, качество и время ответа.
 
 Группы: base — критерий спеки, mix — рабочие вариации, short и long — крайние длины, edge — самоисправления,
-забытое выделение, речь без просьбы, hold — контрольные: при подборе промпта не смотрятся, нужен --hold. `review` в наборе: верного ответа нет, строку оценивает только человек.
+забытое выделение, речь без просьбы, live — по образцу первых живых просьб, hold — контрольные: при подборе промпта не смотрятся, нужен --hold. `review` в наборе: верного ответа нет, строку оценивает только человек.
 
 Запуск: scripts/eval-compose.py модель.gguf [ещё.gguf …] [--external] [--out отчёт.md]
 --external берёт адрес, модель и ключ из настроек Tranq. Ключ нигде не печатается.
@@ -14,6 +14,12 @@ HERE = pathlib.Path(__file__).parent
 INTRO = r"^\W*(вот |конечно|держи|готово|sure|here (is|are|'s)|of course|certainly|просьба |(мне )?нужно понять|не могу |я не )"
 OUTRO = r"(если (нужно|хочешь|хотите)[^.\n]*(измен|доработ|вариант|уточн|адаптир)|уточни(те)?, |(в просьбе|в запросе) [^.\n]*не указан|напиши(те)?, пожалуйста, (для кого|что|какой)|пришли(те)? (текст|его|сам)|кому (именно )?(адресовано|написать)|let me know if you'd like)"
 
+SLOT = r"(?<![\w\])])\[(?:[а-яё][^\[\],/|\n]*|(?:insert|paste|your)\b[^\[\]\n]*)\](?!\()"
+TEMPLATE = r"шаблон|скобк|заглушк|подстав|переменн|пуст\w+ (?:пол|мест)|template|placeholder"
+
+
+RETRY = "\nПустые места в квадратных скобках запрещены. Чего нет в просьбе, то пропусти или напиши «ниже», например «по теме, которую я назову ниже»."
+
 
 def ask(base, key, model, system, user):
     body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -23,9 +29,22 @@ def ask(base, key, model, system, user):
                                  {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
     start = time.time()
     reply = json.load(urllib.request.urlopen(req, timeout=90))
-    text = reply["choices"][0]["message"]["content"].strip()
-    # Приложение срезает такой хвост так же, см. TextComposer.withoutSlot
-    return re.sub(r"\s*\[(вставить|вставьте|вставь|insert|paste)[^\]\n]*\]\.?$", "", text, flags=re.I), time.time() - start
+    return reply["choices"][0]["message"]["content"].strip(), time.time() - start
+
+
+def compose(base, key, model, system, user, request):
+    """Ответ с пустым местом приложение просит написать ещё раз, см. TextComposer.compose."""
+    raw, sec = ask(base, key, model, system, user)
+    if without_slots(raw, request) == raw: return raw, sec, ""
+    again, more = ask(base, key, model, system, user + RETRY)
+    return again, sec + more, " · со второго раза"
+
+
+def without_slots(text, request):
+    """То же делает приложение, см. TextComposer.withoutSlots."""
+    if re.search(TEMPLATE, request, re.I) or not re.search(SLOT, text, re.I): return text
+    kept = re.sub(r"[^.!?\n]*" + SLOT + r"[^.!?\n]*[.!?]*", "", text, flags=re.I).strip()
+    return kept or re.sub(r"(?:,?\s+)?" + SLOT, "", text, flags=re.I).strip()
 
 
 def problems(case, out):
@@ -52,15 +71,19 @@ def measure(name, prompt, cases, base, key, model=None):
     lines, score, times, size = [], {}, [], 0
     # Своей видеокарте одновременные запросы исказили бы время, провайдеру нет
     with cf.ThreadPoolExecutor(4 if model else 1) as pool:
-        replies = list(pool.map(lambda c: ask(base, key, model, system.strip(), template.strip().replace("{request}", c["request"])), cases))
-    for case, (out, sec) in zip(cases, replies):
+        replies = list(pool.map(lambda c: compose(base, key, model, system.strip(), template.strip().replace("{request}", c["request"]), c["request"]), cases))
+    again = cut = 0
+    for case, (raw, sec, mark) in zip(cases, replies):
+        out = without_slots(raw, case["request"])
         bad = problems(case, out)
+        again += bool(mark)
+        if out != raw: mark += " · срезано пустое место"; cut += 1
         if not case.get("review"):
             good, total = score.get(case["set"], (0, 0)); score[case["set"]] = (good + (not bad), total + 1)
         times.append(sec); size += len(out)
-        lines.append(f"## {case['id']}. {case['set']} · {case['request'][:140]} · {sec:.1f} с · {'; '.join(bad) or ('смотреть' if case.get('review') else 'ок')}\n\n{out}\n")
+        lines.append(f"## {case['id']}. {case['set']} · {case['request'][:140]}{mark} · {sec:.1f} с · {'; '.join(bad) or ('смотреть' if case.get('review') else 'ок')}\n\n{out}\n")
     times.sort()
-    head = f"# {name}: {', '.join(f'{k} {g} из {t}' for k, (g, t) in score.items())}, медиана {times[len(times) // 2]:.1f} с, худшее {times[-1]:.1f} с, {size / sum(times):.0f} знаков/с"
+    head = f"# {name}: {', '.join(f'{k} {g} из {t}' for k, (g, t) in score.items())}, повторов {again}, срезано {cut}, медиана {times[len(times) // 2]:.1f} с, худшее {times[-1]:.1f} с, {size / sum(times):.0f} знаков/с"
     print(head, flush=True)
     return head + "\n\n" + "\n".join(lines) + "\n"
 

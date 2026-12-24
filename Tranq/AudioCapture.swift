@@ -198,6 +198,11 @@ final class AudioCapture: ObservableObject {
             do {
                 let result = try await selection.isCursor ? environment.compose(command) : environment.edit(selection.text, command)
                 guard !Task.isCancelled else { return }
+                // Сравнивать в карточке нечего. Правка в истории тоже не нужна
+                guard selection.isCursor || result != selection.text else {
+                    AppLogger.shared.info("Edit", "Правка ничего не изменила")
+                    return self.finishEdit(.unchanged, for: session)
+                }
                 self.present(EditProposal(selection: selection, command: command, result: result), session: session)
             } catch TextComposer.Refusal.nothingToWrite {
                 guard !Task.isCancelled else { return }

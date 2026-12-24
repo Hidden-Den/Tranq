@@ -8,6 +8,18 @@ private struct FakeBackend: EditBackend {
     func complete(system: String, user: String, characters: Int) async throws -> String { onRequest(system, user, characters); return reply }
 }
 
+/// Отвечает по списку, потом сбоит.
+private actor ReplyList: EditBackend {
+    private var replies: [String]
+    private(set) var asked: [String] = []
+    init(_ replies: [String]) { self.replies = replies }
+    func complete(system: String, user: String, characters: Int) async throws -> String {
+        asked.append(user)
+        guard !replies.isEmpty else { throw CleanupBackendError.empty }
+        return replies.removeFirst()
+    }
+}
+
 /// Новый текст по просьбе: запрос к модели и разбор ответа.
 struct TextComposerTests {
     private func compose(_ reply: String) async throws -> String {
@@ -30,10 +42,36 @@ struct TextComposerTests {
         #expect(try await compose("- раз\n- два") == "- раз\n- два")
     }
 
-    @Test func slotAtTheEndIsRemoved() async throws {
-        #expect(try await compose("Проверь код на ошибки. [Вставить код].") == "Проверь код на ошибки.")
-        #expect(try await compose("Код:\n[вставьте код]") == "Код:")
-        #expect(try await compose("Массив [1, 2]") == "Массив [1, 2]")
+    private func compose(_ request: String, _ replies: [String]) async throws -> (text: String, asked: [String]) {
+        let backend = ReplyList(replies)
+        let text = try await TextComposer.compose(request, backend: backend)
+        return (text, await backend.asked)
+    }
+
+    @Test func slotIsAskedAgain() async throws {
+        let answer = try await compose("промпт", ["Проведи анализ [тема].", "Проведи анализ по теме ниже."])
+        #expect(answer.text == "Проведи анализ по теме ниже.")
+        #expect(answer.asked == [TextComposer.message("промпт"), TextComposer.message("промпт") + TextComposer.retryNote])
+    }
+
+    @Test func sentenceWithSlotIsDroppedAfterSecondTry() async throws {
+        let stubborn = "Напиши пост. Стиль должен быть [стиль]. Добавь призыв."
+        #expect(try await compose("промпт", [stubborn, stubborn]).text == "Напиши пост. Добавь призыв.")
+        // Второй ответ не пришёл или пуст: остаётся первый
+        #expect(try await compose("промпт", [stubborn]).text == "Напиши пост. Добавь призыв.")
+        #expect(try await compose("промпт", [stubborn, "НЕТ ТЕКСТА"]).text == "Напиши пост. Добавь призыв.")
+        #expect(TextComposer.withoutSlots("Проверь код на ошибки. [Вставить код].") == "Проверь код на ошибки.")
+        #expect(TextComposer.withoutSlots("Код:\n[вставьте код]") == "Код:")
+        #expect(TextComposer.withoutSlots("Привет, [имя]!") == "Привет!")
+    }
+
+    @Test func bracketsThatAreNotSlotsStay() async throws {
+        for text in ["Массив [1, 2]", "a[index] = b[\"ключ\"]", "[ссылка](https://a.b)", "Тема: [оплата, доставка]"] {
+            let answer = try await compose("напиши", [text])
+            #expect(answer.text == text && answer.asked.count == 1)
+        }
+        let template = try await compose("сделай шаблон письма", ["Здравствуйте, [имя]!"])
+        #expect(template.text == "Здравствуйте, [имя]!" && template.asked.count == 1)
     }
 
     @Test(arguments: ["НЕТ ТЕКСТА", " нет текста.\n", "«НЕТ ТЕКСТА»"]) func markMeansNothingToWrite(_ reply: String) async {
@@ -54,6 +92,8 @@ struct TextComposerTests {
         #expect(trim(TextComposer.prompt) == trim(parts[0]))
         #expect(TextComposer.message("{request}") == trim(parts[1]))
         #expect(TextComposer.prompt.contains(TextComposer.nothingMark))
+        let script = try String(contentsOf: file.deletingLastPathComponent().appendingPathComponent("eval-compose.py"), encoding: .utf8)
+        #expect(script.contains(TextComposer.retryNote.trimmingCharacters(in: .newlines)))
     }
 
     /// Исходного текста нет: карточка без пометок, высота считается по новому.

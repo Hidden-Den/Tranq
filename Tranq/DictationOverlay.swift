@@ -100,6 +100,11 @@ extension OverlayResult {
               detail: String(localized: "Исходный текст на месте"), duration: noteDuration)
     }
 
+    /// Модель вернула выделенное как было.
+    static var unchanged: OverlayResult {
+        .init(kind: .warning, title: String(localized: "Ничего не изменилось"), duration: noteDuration)
+    }
+
     static var composeFailed: OverlayResult {
         .init(kind: .failure, title: String(localized: "Не удалось написать"),
               detail: String(localized: "Попробуйте ещё раз"), duration: noteDuration)

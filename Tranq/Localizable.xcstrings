@@ -5140,6 +5140,22 @@
         }
       }
     },
+    "Ничего не изменилось" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changed"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ничего не изменилось"
+          }
+        }
+      }
+    },
     "Писать нечего" : {
       "localizations" : {
         "en" : {

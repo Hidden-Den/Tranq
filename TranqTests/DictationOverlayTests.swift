@@ -362,7 +362,7 @@ struct OverlayResultTests {
                     "Выделение", "Правка", "Исходный", "Заменить", "Не заменено", "Заменено", "⌘Z вернёт", "Выделите текст",
                     "Выделение не читается", "Попробуйте ещё раз", "Команда не распознана", "Не удалось исправить",
                     "Исходный текст на месте", "Модель не настроена", "Текст слишком длинный", "Исправить или написать",
-                    "Новый текст", "Вставить", "Не вставлено", "Не удалось написать", "Писать нечего", "Выделите текст или уточните просьбу",
+                    "Новый текст", "Вставить", "Не вставлено", "Не удалось написать", "Писать нечего", "Ничего не изменилось", "Выделите текст или уточните просьбу",
                     "Шлюз недоступен", "Ошибка шлюза", "ИИ недоступен", "Ошибка ИИ", "ИИ не ответил", "ИИ не настроен",
                     "Монохром", "Лёд", "Синий", "Сирень", "Розовый", "Салатовый", "Цвет рамки", "Окно диктовки", "Сверху", "Снизу"] {
             let value = english.localizedString(forKey: key, value: nil, table: nil)
@@ -607,6 +607,19 @@ extension DictationOverlayTests {
             #expect(rig.result == expected)
             #expect(rig.proposals.isEmpty)
         }
+    }
+
+    @Test func unchangedEditSaysSoWithoutCard() async throws {
+        let rig = Rig()
+        let source = try rig.selection.get().text
+        rig.edited = .success(source)
+        let count = HistoryStore.shared.items.count
+        try await startEdit(rig)
+        rig.capture.stopRecording()
+        try await rig.wait { rig.result != nil }
+        #expect(rig.result == .unchanged)
+        #expect(rig.proposals.isEmpty)
+        #expect(HistoryStore.shared.items.count == count)
     }
 
     @Test func escapeCancelsRequestAndWaiting() async throws {
