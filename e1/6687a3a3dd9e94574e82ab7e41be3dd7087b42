@@ -1,0 +1,31 @@
+scripts/eval-compose.jsonl
+  s_5ff1f4aa85b7fc::t_56831631ab98cd 86-94
+  s_5ff1f4aa85b7fc::t_ee35ce5f968fd0 95-96
+  s_5ff1f4aa85b7fc::t_8e1b608622812b 106-115,117-120
+  s_5ff1f4aa85b7fc::t_559beea015056e 97-104
+  s_5ff1f4aa85b7fc::t_33d2b9a469db95 105,116,121
+Tranq/SelectionEdit/TextComposer.swift
+  s_5ff1f4aa85b7fc::t_b4b105383ca22b 68,76-78
+docs/eval.md
+  s_5ff1f4aa85b7fc::t_0c416ceaf7be5b 99,112-130
+scripts/eval-compose-prompt.txt
+  s_5ff1f4aa85b7fc::t_82ad2dfdfff300 6,14-16
+scripts/eval-compose.py
+  s_5ff1f4aa85b7fc::t_ab179b6bdc7dee 2,5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e16687a3a3dd9e94574e82ab7e41be3dd7087b42",
+  "prompts": {},
+  "sessions": {
+    "s_5ff1f4aa85b7fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c58ab11-741c-4d29-ae26-2c2628d4da3e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
