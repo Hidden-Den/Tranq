@@ -130,14 +130,21 @@ final class AudioCapture: ObservableObject {
             // Клавишу уже отпустили или нажали снова
             guard case .reading(attempt) = self.editStage else { return }
             switch answer {
+            case .failure(.nothingSelected):
+                AppLogger.shared.info("Edit", "Выделения нет, пишется просьба", details: target.appName)
+                self.recordCommand(for: .cursor(in: target))
             case .failure(let refusal):
                 self.refuseEdit(refusal)
             case .success(let selection):
                 AppLogger.shared.info("Edit", "Выделение прочитано", details: "\(selection.text.count) знаков, \(target.appName)")
-                self.editStage = .recording(selection)
-                if !self.isRecording { self.startRecording() }
+                self.recordCommand(for: selection)
             }
         }
+    }
+
+    private func recordCommand(for selection: SelectedText) {
+        editStage = .recording(selection)
+        if isRecording { overlay.setRule(Self.label(for: selection), for: session) } else { startRecording() }
     }
 
     /// Клавишу отпустили раньше, чем началась запись команды.
@@ -147,6 +154,9 @@ final class AudioCapture: ObservableObject {
     }
 
     private static var editLabel: String { String(localized: "Выделение") }
+    private static func label(for selection: SelectedText) -> String {
+        selection.isCursor ? String(localized: "Новый текст") : editLabel
+    }
 
     private func refuseEdit(_ refusal: EditRefusal) {
         discardRecording()
@@ -186,14 +196,22 @@ final class AudioCapture: ObservableObject {
             guard let command else { return self.finishEdit(.commandNotRecognized, for: session) }
             self.overlay.advance(to: .editing, for: session)
             do {
-                let result = try await environment.edit(selection.text, command)
+                let result = try await selection.isCursor ? environment.compose(command) : environment.edit(selection.text, command)
                 guard !Task.isCancelled else { return }
+                // Сравнивать в карточке нечего. Правка в истории тоже не нужна
+                guard selection.isCursor || result != selection.text else {
+                    AppLogger.shared.info("Edit", "Правка ничего не изменила")
+                    return self.finishEdit(.unchanged, for: session)
+                }
                 self.present(EditProposal(selection: selection, command: command, result: result), session: session)
+            } catch TextComposer.Refusal.nothingToWrite {
+                guard !Task.isCancelled else { return }
+                self.finishEdit(.nothingToWrite, for: session)
             } catch {
                 guard !Task.isCancelled else { return }
                 let reason = (error as? CleanupBackendError)?.logDescription ?? error.localizedDescription
                 AppLogger.shared.warn("Edit", "Правка не удалась", details: reason)
-                self.finishEdit(.editFailed, for: session)
+                self.finishEdit(selection.isCursor ? .composeFailed : .editFailed, for: session)
             }
         })
     }
@@ -216,17 +234,15 @@ final class AudioCapture: ObservableObject {
             switch outcome {
             case .replaced(let text):
                 self.saveEdit(proposal, text: text)
-                self.announceEdit(.replaced)
+                let selection = proposal.selection
+                self.announceEdit(selection.isCursor ? .insertion(.pasted, appName: selection.target.appName, notice: nil) : .replaced, for: selection)
             case .copied(let text):
                 self.environment.copy(text)
                 self.saveEdit(proposal, text: text)
-                self.announceEdit(.insertion(.copied, appName: nil, notice: nil))
+                self.announceEdit(.insertion(.copied, appName: nil, notice: nil), for: proposal.selection)
             case .interrupted(let text):
                 // Текст на экране не заменён, поэтому заметка диктовки остаётся как была
-                self.history.insert(TranscriptionItem(
-                    date: TranscriptionItem.formattedNow(), text: text, duration: "—", isUnread: true,
-                    sourceText: proposal.selection.text, command: proposal.command
-                ))
+                self.insertNote(proposal, text: text)
             case .cancelled:
                 break
             }
@@ -234,13 +250,22 @@ final class AudioCapture: ObservableObject {
     }
 
     /// Замена могла закончиться, когда уже идёт новая запись: её окошко и рамка остаются за ней.
-    private func announceEdit(_ result: OverlayResult) {
+    private func announceEdit(_ result: OverlayResult, for selection: SelectedText) {
         guard !isRecording, !isEditing, !overlay.isVisible else { return }
-        overlay.announce(result, rule: Self.editLabel)
+        overlay.announce(result, rule: Self.label(for: selection))
     }
 
     private func saveEdit(_ proposal: EditProposal, text: String) {
+        guard !proposal.selection.isCursor else { return insertNote(proposal, text: text) }
         history.recordEdit(of: proposal.selection.text, result: text, command: proposal.command)
+    }
+
+    /// Отдельная заметка. У нового текста исходного нет, остаётся только просьба.
+    private func insertNote(_ proposal: EditProposal, text: String) {
+        history.insert(TranscriptionItem(
+            date: TranscriptionItem.formattedNow(), text: text, duration: "—", isUnread: true,
+            sourceText: proposal.selection.isCursor ? nil : proposal.selection.text, command: proposal.command
+        ))
     }
 
     func stopRecording() {
@@ -311,8 +336,8 @@ final class AudioCapture: ObservableObject {
     /// Снимает контекст при начале записи. Подпись режима сначала по приложению, потом уточняется по сайту.
     private func beginDictationContext() {
         // Правила задают тон диктовки, команда их не читает
-        if case .recording = editStage {
-            session = overlay.begin(rule: Self.editLabel)
+        if case .recording(let selection) = editStage {
+            session = overlay.begin(rule: Self.label(for: selection))
             return
         }
         let app = NSWorkspace.shared.frontmostApplication.map { (pid: $0.processIdentifier, bundleId: $0.bundleIdentifier) }

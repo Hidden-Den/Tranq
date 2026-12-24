@@ -317,7 +317,7 @@ struct HotKeyTriggerTests {
         }
     }
 
-    @Test(arguments: [(0.3, 1), (0.5, 0)]) func editModifierAfterKeyCountsOnlyAtOnce(delay: TimeInterval, expected: Int) async throws {
+    @Test(arguments: [(0.3, 1), (0.9, 1), (1.1, 0)]) func editModifierAfterKeyCountsOnlyAtOnce(delay: TimeInterval, expected: Int) async throws {
         try await withFnToggle { manager in
             let before = manager.onEditModifierPressed
             var clock = Date()

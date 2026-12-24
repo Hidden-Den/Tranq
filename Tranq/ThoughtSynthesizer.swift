@@ -143,22 +143,35 @@ public final class ThoughtSynthesizer {
         return TextFormatter.formatIntoParagraphs(output)
     }
 
-    /// Возвращает ответ «Да,» или «Нет,» в начало речи. Промпт велит убирать пустое «да», и Gemma
+    /// Возвращает ответ «Да,», «Нет,» или отказ «Не надо,» в начало речи. Промпт велит убирать пустое «да», и Gemma
     /// снимает его и там, где это ответ собеседнику: в диктовках декабря 2026 «Да, могли» стало «Могли».
     /// Правка только для случая, когда остальное начало на месте: ответ модели начинается
     /// с того же слова, что шло в речи после «Да,».
     static func restoringAnswer(_ output: String, input: String) -> String {
-        for answer in ["Да", "Нет"] where input.hasPrefix(answer + ", ") {
-            let rest = input.dropFirst(answer.count + 2)
-            let next = rest.prefix { $0.isLetter || $0.isNumber }
+        for pattern in answerPatterns {
+            guard let answer = input.range(of: pattern, options: .regularExpression) else { continue }
+            let next = input[answer.upperBound...].prefix { $0.isLetter || $0.isNumber }
             let first = output.prefix { $0.isLetter || $0.isNumber }
             guard !next.isEmpty, next.lowercased() == first.lowercased(),
                   // «Да, нет, не нужно»: говорящий поправил сам ответ, отменённый не возвращается
-                  !["да", "нет"].contains(next.lowercased()) else { return output }
+                  !["да", "нет", "не"].contains(next.lowercased()) else { continue }
             // Регистр слова берётся из речи: «да, Waves», но «да, давайте»
-            return answer + ", " + next + output.dropFirst(first.count)
+            return String(input[answer]) + next + output.dropFirst(first.count)
         }
         return output
+    }
+
+    /// Ответы в начале речи, от длинного к короткому. Отказ «Не, не надо, я просто уточнил»
+    /// модель выкидывала целиком, и от него оставалось «Я просто уточнил».
+    private static let answerPatterns = [
+        #"^(?:(?:Не|Нет|Да нет), не|Не) (?:надо|нужно|стоит)[,.] "#,
+        #"^(?:Да нет|Да|Нет|Не), "#,
+    ]
+
+    /// Всё, что делается с ответом модели после валидатора. Замер идёт этим же путём.
+    static func finishing(_ validated: String, input: String, level: CleanupLevel) -> String {
+        let restored = MeaningRestorer.restore(restoringAnswer(validated, input: input), input: input, level: level)
+        return restoringParagraphs(restored, input: input)
     }
 
     /// Очистка одного куска речи одним запросом. Любая проблема даёт сам кусок и причину:
@@ -174,14 +187,32 @@ public final class ThoughtSynthesizer {
         store: CleanupTelemetry,
         noteId: UUID?
     ) async -> CleanupResult {
-        // Свой номер попытки: куски идут одновременно, и замеры не должны перемешаться
-        await TelemetryAttempt.$id.withValue(UUID()) {
-            await requestPiece(
-                stageOne, level: level, firedSpellings: firedSpellings, language: language,
-                backend: resolvedBackend, modelName: modelName, deadlines: deadlines, store: store, noteId: noteId
-            )
+        let request = { (piece: String) async -> CleanupResult in
+            // Свой номер попытки: куски идут одновременно, и замеры не должны перемешаться
+            await TelemetryAttempt.$id.withValue(UUID()) {
+                await self.requestPiece(
+                    piece, level: level, firedSpellings: firedSpellings, language: language,
+                    backend: resolvedBackend, modelName: modelName, deadlines: deadlines, store: store, noteId: noteId
+                )
+            }
         }
+        let started = CFAbsoluteTimeGetCurrent()
+        let whole = await request(stageOne)
+        // Одна потерянная цифра оставляла неочищенной всю короткую диктовку. Половины проверяются
+        // порознь, и как сказана вставляется только та, где потеря. Второй заход один
+        guard case .rejected = whole.fallback, level == .clean,
+              CFAbsoluteTimeGetCurrent() - started < Self.maxSecondsBeforeHalves,
+              let halves = TranscriptChunker.halves(stageOne) else { return whole }
+        let results = await Self.mapInOrder(
+            [halves.first, halves.second], limit: min(2, max(1, resolvedBackend.maxParallelPieces)), request)
+        guard results.contains(where: { $0.fallback == nil }) else { return whole }
+        AppLogger.shared.info("Pipeline", "Этап 2: отклонённый кусок очищен по половинам",
+                              details: "принято \(results.filter { $0.fallback == nil }.count) из 2")
+        return CleanupResult(text: results.map(\.text).joined(separator: halves.gap), fallback: nil)
     }
+
+    /// Дольше этого первый ответ ждали и так: второй заход задержал бы вставку ещё сильнее.
+    static let maxSecondsBeforeHalves = 3.0
 
     private func requestPiece(
         _ stageOne: String,
@@ -240,7 +271,7 @@ public final class ThoughtSynthesizer {
         let customTerms = DictionaryStore.shared.index?.approvedSpellings ?? []
         switch GroundingValidator.validate(input: stageOne, output: cleaned, level: level, customTerms: customTerms, termSuspects: suspects) {
         case .valid(let validated):
-            let text = Self.restoringAnswer(Self.restoringParagraphs(validated, input: stageOne), input: stageOne)
+            let text = Self.finishing(validated, input: stageOne, level: level)
             AppLogger.shared.info("Pipeline", "Этап 2 завершён: модель очистила речь", details: "Итог: \(AppLogger.shared.transcript(text, id: noteId))")
             return CleanupResult(text: text, fallback: nil)
         case .rejected(let reason):

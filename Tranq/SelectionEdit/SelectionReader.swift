@@ -3,6 +3,7 @@ import AppKit
 import ApplicationServices
 
 /// Выделенный текст и всё, что нужно, чтобы вернуть на его место новый.
+/// Пустой `text` значит, что выделения нет: новый текст встанет в курсор.
 struct SelectedText: Equatable {
     let text: String
     let target: FocusSnapshot
@@ -10,6 +11,9 @@ struct SelectedText: Equatable {
     var range: NSRange?
     /// Где выделение на экране, в координатах AppKit.
     var bounds: CGRect?
+
+    var isCursor: Bool { text.isEmpty }
+    static func cursor(in target: FocusSnapshot) -> SelectedText { .init(text: "", target: target) }
 }
 
 /// Почему правка не началась. Запись в этих случаях не идёт.
@@ -150,7 +154,7 @@ struct SelectionService {
     func replace(_ selection: SelectedText, with text: String) async -> Bool {
         // Окно с результатом только что закрылось: приложению нужно вернуть себе клавиатуру
         await nap(focusReturn)
-        guard frontmostPid() == selection.target.pid, !isSecureInput(), await isStillSelected(selection) else { return false }
+        guard frontmostPid() == selection.target.pid, !isSecureInput(), await isReady(for: selection) else { return false }
         // Ответ нужен сразу после ⌘V, а место в очереди занято до возврата буфера: иначе ждущее чтение
         // запомнило бы вставленный текст как прежний
         return await withCheckedContinuation { answer in
@@ -173,6 +177,12 @@ struct SelectionService {
         await nap(pasteSettle)
         // Человек успел скопировать своё: его буфер важнее прежнего
         if pasteboard.changeCount == ours { saved.restore(to: pasteboard) }
+    }
+
+    private func isReady(for selection: SelectedText) async -> Bool {
+        guard selection.isCursor else { return await isStillSelected(selection) }
+        // Курсор могли переставить в поле пароля того же приложения
+        return await readAccessibility(selection.target) != .secure
     }
 
     private func isStillSelected(_ selection: SelectedText) async -> Bool {

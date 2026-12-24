@@ -105,9 +105,9 @@ struct ChunkedCleanupTests {
         #expect(ThoughtSynthesizer.restoringParagraphs(merged, input: "Первое. Второе. Третье. Четвёртое. Пятое.") == merged)
     }
 
-    /// Модель потеряла число в одном куске: валидатор отклоняет только его,
-    /// и он вставляется как сказан, а соседи остаются чистыми.
-    @Test func rejectedPieceFallsBackAlone() async {
+    /// Модель потеряла число в одном куске: валидатор отклоняет только его. Кусок чистится
+    /// ещё раз по половинам, как сказана вставляется одна половина с потерей, соседи чистые.
+    @Test func rejectedPieceFallsBackAlone() async throws {
         let stageOne = ThoughtSynthesizer.stageOne(long)
         let pieces = TranscriptChunker.chunks(stageOne)
         let broken = pieces.firstIndex { $0.contains("разделе 7 ") }!
@@ -117,7 +117,9 @@ struct ChunkedCleanupTests {
         }
         let result = await clean(long, backend: backend)
         var expected = pieces.map(Self.tidy)
-        expected[broken] = pieces[broken]
+        let halves = try #require(TranscriptChunker.halves(pieces[broken]))
+        expected[broken] = [halves.first, halves.second]
+            .map { $0.contains("разделе 7 ") ? $0 : Self.tidy($0) }.joined(separator: halves.gap)
         #expect(result.text == expected.joined(separator: "\n\n"))
         #expect(result.fallback == nil)
     }

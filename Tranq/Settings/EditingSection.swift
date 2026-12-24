@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Раздел «Правка»: исправление выделенного голосом.
+/// Раздел «Правка»: исправление выделенного и новый текст по просьбе.
 struct EditingSection: View {
     @ObservedObject var preferences = AppPreferences.shared
     @ObservedObject var hotKey = HotKeySettings.shared
@@ -12,7 +12,7 @@ struct EditingSection: View {
     var body: some View {
         SettingsPage(section: .editing) {
             SettingsGroup {
-                SettingsToggle("Исправить выделенное", subtitle: "Выделите текст и скажите команду", isOn: Binding(
+                SettingsToggle("Исправить или написать", subtitle: "Без выделения появится новый текст", isOn: Binding(
                     get: { isOn },
                     set: { preferences.setEditing(enabled: $0) }
                 ))

@@ -54,16 +54,20 @@ enum EditTextStyle {
 /// Окно с результатом правки: подпись и кнопки на рамке, на подложке только текст.
 struct EditCardView: View {
     @ObservedObject var model: EditCardModel
+    /// Новый текст: сравнивать не с чем, поэтому вкладок и пометок нет.
+    private var isNew: Bool { model.proposal.selection.isCursor }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                Text("Выделение")
+                Text(isNew ? "Новый текст" : "Выделение")
                     .font(.ui(.footnote, weight: .medium))
                     .foregroundColor(.uiMidGray)
                 Spacer(minLength: 0)
-                tab("Итог", isOriginal: false)
-                tab("Исходный", isOriginal: true)
+                if !isNew {
+                    tab("Итог", isOriginal: false)
+                    tab("Исходный", isOriginal: true)
+                }
             }
             .padding(.leading, 8)
             .padding(.trailing, 4)
@@ -95,13 +99,13 @@ struct EditCardView: View {
                         Image(systemName: "exclamationmark.triangle")
                             .foregroundColor(.dynamic(light: "#C26A00", dark: "#F59E0B"))
                             .accessibilityHidden(true)
-                        Text("Не заменено").foregroundColor(.uiMidGray)
+                        Text(isNew ? "Не вставлено" : "Не заменено").foregroundColor(.uiMidGray)
                     }
                     .font(.ui(.footnote))
                 }
                 Button(action: model.confirm) {
                     HStack(spacing: 7) {
-                        if model.isNotReplaced { Text("Копировать") } else { Text("Заменить") }
+                        if model.isNotReplaced { Text("Копировать") } else { Text(isNew ? "Вставить" : "Заменить") }
                         Text(verbatim: "↩").font(.ui(.caption, weight: .medium)).opacity(0.6)
                     }
                     .font(.ui(.body, weight: .medium))
@@ -233,7 +237,7 @@ struct EditCardText: NSViewRepresentable {
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
         view.isContinuousSpellCheckingEnabled = false
-        view.setAccessibilityLabel(String(localized: "Выделение"))
+        view.setAccessibilityLabel(model.proposal.selection.isCursor ? String(localized: "Новый текст") : String(localized: "Выделение"))
         return scrollView
     }
 
