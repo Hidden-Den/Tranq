@@ -1,0 +1,50 @@
+Tranq/ThoughtSynthesizer.swift
+  s_5fcc5a39b97303::t_4d44d15359768c 190-197,199-211,214-215
+  s_5fcc5a39b97303::t_cf68f3db3713b7 146,151-153,157,159,164-176,274
+  s_5fcc5a39b97303::t_fb91981bee6b1c 216
+TranqTests/Eval/PieceEvalTests.swift
+  s_5fcc5a39b97303::t_e408568ab6f214 35-37,116-128,139,141,144,146-159,161
+  s_5fcc5a39b97303::t_cf68f3db3713b7 260
+Tranq/NumberNormalizer.swift
+  s_5fcc5a39b97303::t_cf68f3db3713b7 117-118,121-130,209-232
+  s_5fcc5a39b97303::t_4c03b979e90d7d 233-234
+TranqTests/MeaningRestorerTests.swift
+  s_5fcc5a39b97303::t_4d44d15359768c 16-17,28,123-160,164-175,178-179,197-212
+  s_5fcc5a39b97303::t_ff472f3fe1acdf 161-163,176-177
+  s_5fcc5a39b97303::t_057c96f64a36be 1-15,18-27,29-122,180-196,213-214
+Tranq/TranscriptChunker.swift
+  s_5fcc5a39b97303::t_4d44d15359768c 76-91
+CHANGELOG.md
+  s_5fcc5a39b97303::t_ff472f3fe1acdf 11
+  s_5fcc5a39b97303::t_5e296afa46c740 5-10,12
+Tranq/MeaningRestorer.swift
+  s_5fcc5a39b97303::t_cf68f3db3713b7 1-46,58-176
+  s_5fcc5a39b97303::t_4d44d15359768c 47-57
+Tranq/Dictionary/DictionaryIndex.swift
+  s_5fcc5a39b97303::t_ff472f3fe1acdf 438
+  s_5fcc5a39b97303::t_4d44d15359768c 188-190,439-447
+  s_5fcc5a39b97303::t_4d8877ba3454bf 448-451
+Tranq/Dictionaries/management.json
+  s_5fcc5a39b97303::t_4d44d15359768c 469-470,472-480
+  s_5fcc5a39b97303::t_ff472f3fe1acdf 468,471
+  s_5fcc5a39b97303::t_68574f38bc6ad1 466
+  s_5fcc5a39b97303::t_fcdb5d177c3b06 464-465,467
+TranqTests/ChunkedCleanupTests.swift
+  s_5fcc5a39b97303::t_b301f53047db1f 108-110,120-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c17706938d9f7a11017cdee7be687ea4a611e906",
+  "prompts": {},
+  "sessions": {
+    "s_5fcc5a39b97303": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ac1176b8-c70e-4065-b6d1-e2ff7eb53f4c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
