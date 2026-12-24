@@ -1,0 +1,27 @@
+Tranq/NumberNormalizer.swift
+  s_6c966f73012292::t_c3aa3b9164d237 221-223
+Tranq/MeaningRestorer.swift
+  s_6c966f73012292::t_c3aa3b9164d237 78-79,92,106,114-123,125-127
+TranqTests/SelectionEdit/SelectionServiceTests.swift
+  s_6c966f73012292::t_5f9cfef90e9b55 248-259
+Tranq/SelectionEdit/SelectionReader.swift
+  s_6c966f73012292::t_c3aa3b9164d237 184,186-190
+TranqTests/MeaningRestorerTests.swift
+  s_6c966f73012292::t_5f9cfef90e9b55 45-46,55-56,95,107,200-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "da03779ee9bf0756a0187fe57cc541d8f759ac99",
+  "prompts": {},
+  "sessions": {
+    "s_6c966f73012292": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2f1807e5-bb22-43f6-893f-b2c213f56f52",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Nuter <nuter@Nuter.local>"
+    }
+  }
+}
