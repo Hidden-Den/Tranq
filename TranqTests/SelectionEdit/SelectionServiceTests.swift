@@ -222,4 +222,39 @@ struct SelectionServiceTests {
         #expect(await silent.service().replace(selection, with: "новое"))
         #expect(silent.pasted == "новое")
     }
+
+    /// Выделения нет: текст встаёт в курсор, а что ответило поле, не важно.
+    @Test func newTextIsPastedAtCursor() async {
+        for answer in [AccessibilitySelection.empty, .silent(wakesUp: true), .silent(wakesUp: false)] {
+            let app = FakeApp(answer)
+            #expect(await app.service().replace(.cursor(in: FakeApp.target()), with: "новое"), "\(answer)")
+            #expect(app.pasted == "новое")
+            #expect(app.copies == 0)
+            #expect(await app.returnsBuffer())
+        }
+    }
+
+    @Test func newTextNeedsSameAppAndOpenField() async {
+        let away = FakeApp(.empty)
+        away.front = 8
+        let secure = FakeApp(.empty)
+        secure.secure = true
+        for app in [away, secure, FakeApp(.secure)] {
+            #expect(await !app.service().replace(.cursor(in: FakeApp.target()), with: "новое"))
+            #expect(app.pasted == nil)
+            #expect(app.isBufferIntact)
+        }
+    }
+
+    /// Пока модель писала, в том же приложении выделили текст: новый стёр бы его.
+    @Test func newTextDoesNotReplaceLaterSelection() async {
+        for editable in [true, false] {
+            let app = FakeApp(FakeApp.field("важный абзац", editable: editable))
+            #expect(await !app.service().replace(.cursor(in: FakeApp.target()), with: "новое"))
+            #expect(app.pasted == nil)
+            #expect(app.isBufferIntact)
+        }
+        let spaces = FakeApp(FakeApp.field(" "))
+        #expect(await spaces.service().replace(.cursor(in: FakeApp.target()), with: "новое"))
+    }
 }

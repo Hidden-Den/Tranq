@@ -41,7 +41,7 @@ public class NativeHotKeyManager {
     /// Относится к текущему вызову `onHotKeyPressed`: клавиша нажата вместе с модификатором правки.
     private(set) var isEditPress = false
     /// Сколько после клавиши диктовки ещё учитывается модификатор. Дольше — человек уже диктует.
-    static let editModifierWindow: TimeInterval = 0.4
+    static let editModifierWindow: TimeInterval = 1
     /// До какого момента ждать модификатор; пусто, если уже учтён или запись началась как правка.
     private var editModifierDeadline: Date?
     /// Часы. Тесты подменяют, чтобы не ждать.
@@ -351,6 +351,8 @@ public class NativeHotKeyManager {
             editModifierDeadline = nil
             if now() <= deadline {
                 dispatchToMain { [weak self] in self?.onEditModifierPressed?() }
+            } else {
+                AppLogger.shared.info("HotKey", "Модификатор правки нажат поздно, запись осталась диктовкой")
             }
         }
 

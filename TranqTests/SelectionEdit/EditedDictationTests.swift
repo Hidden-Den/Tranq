@@ -72,10 +72,54 @@ struct EditedDictationTests {
         }
     }
 
-    @Test func ordinaryNotesShowTheSameTextsAsBefore() {
-        #expect(NoteText.available(for: dictation("итог", spoken: "сказано")) == [.result, .spoken])
-        #expect(NoteText.available(for: dictation("итог", spoken: "итог")) == [.result])
+    /// У диктовки всегда три текста, даже если модель или человек ничего не поменяли.
+    @Test func everyDictationShowsThreeTexts() {
+        for note in [dictation("итог", spoken: "сказано"), dictation("итог", spoken: "итог")] {
+            #expect(NoteText.available(for: note) == [.result, .processed, .spoken])
+            #expect(NoteText.processed.text(of: note) == "итог")
+        }
+    }
+
+    /// Диктовки до 24.12.2026 показываются и хранятся как раньше.
+    @Test func olderDictationsStayAsTheyWere() {
+        let before = TranscriptionItem.threeTextsSince.addingTimeInterval(-1)
+        func old(_ text: String, _ spoken: String, _ created: Date?) -> TranscriptionItem {
+            TranscriptionItem(date: "d", text: text, duration: "5 сек", spokenText: spoken, createdAt: created)
+        }
+        for created in [before, nil] {
+            #expect(NoteText.available(for: old("итог", "сказано", created)) == [.result, .spoken])
+            #expect(NoteText.available(for: old("итог", "итог", created)) == [.result])
+            #expect(old("итог", "сказано", created).withHandEdit("правка").sourceText == nil)
+        }
+        #expect(NoteText.available(for: old("итог", "итог", TranscriptionItem.threeTextsSince)) == [.result, .processed, .spoken])
+    }
+
+    @Test func otherNotesShowOnlyWhatTheyHave() {
         let edit = TranscriptionItem(date: "d", text: "стало", duration: "—", sourceText: "было", command: "к")
         #expect(NoteText.available(for: edit) == [.result, .processed])
+        #expect(NoteText.available(for: TranscriptionItem(date: "d", text: "ручная", duration: "—")) == [.result])
+        #expect(NoteText.available(for: dictation("", spoken: "")) == [.result])
+    }
+
+    /// Правка руками в истории не затирает то, что вставил Tranq.
+    @Test func handEditKeepsProcessedText() {
+        let note = dictation("в кубернетис", spoken: "ну в кубернетис")
+        let store = makeStore([note])
+        store.replaceNoteText(id: note.id, text: "в Kubernetes")
+        store.replaceNoteText(id: note.id, text: "в Kubernetes!")
+        #expect(store.items[0].text == "в Kubernetes!")
+        #expect(store.items[0].sourceText == "в кубернетис")
+        #expect(store.items[0].spokenText == "ну в кубернетис")
+        #expect(store.items[0].command == nil)
+        // Вернули как было: правки больше нет
+        store.replaceNoteText(id: note.id, text: "в кубернетис")
+        #expect(store.items[0].sourceText == nil)
+    }
+
+    @Test func handEditOfManualNoteHasNoSource() {
+        let note = TranscriptionItem(date: "d", text: "ручная", duration: "—")
+        let store = makeStore([note])
+        store.replaceNoteText(id: note.id, text: "другая")
+        #expect(store.items[0].sourceText == nil)
     }
 }

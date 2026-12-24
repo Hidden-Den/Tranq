@@ -4916,34 +4916,34 @@
         }
       }
     },
-    "Исправить выделенное" : {
+    "Исправить или написать" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit selection"
+            "value" : "Edit or write"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Исправить выделенное"
+            "value" : "Исправить или написать"
           }
         }
       }
     },
-    "Выделите текст и скажите команду" : {
+    "Без выделения появится новый текст" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Select text and say a command"
+            "value" : "Without a selection, writes new text"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выделите текст и скажите команду"
+            "value" : "Без выделения появится новый текст"
           }
         }
       }
@@ -5072,6 +5072,134 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "· исправлено"
+          }
+        }
+      }
+    },
+    "Новый текст" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New text"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый текст"
+          }
+        }
+      }
+    },
+    "Вставить" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставить"
+          }
+        }
+      }
+    },
+    "Не вставлено" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not inserted"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вставлено"
+          }
+        }
+      }
+    },
+    "Не удалось написать" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t write"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось написать"
+          }
+        }
+      }
+    },
+    "Ничего не изменилось" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changed"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ничего не изменилось"
+          }
+        }
+      }
+    },
+    "Писать нечего" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to write"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Писать нечего"
+          }
+        }
+      }
+    },
+    "Выделите текст или уточните просьбу" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select text or rephrase"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выделите текст или уточните просьбу"
+          }
+        }
+      }
+    },
+    "· новый текст" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· new text"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· новый текст"
           }
         }
       }

@@ -33,7 +33,7 @@ const listDictationsDescription = "Read the user's recent dictations from the hi
 	"recognition mistakes show.\n" +
 	"- `text`: the final text Tranq made from it, cleaned of filler words, self-corrections and repeats. " +
 	"Compare it with `spoken` to see what Tranq already fixes by itself.\n" +
-	"- `edited`: present only when the user then changed the inserted text with a voice command. This is " +
+	"- `edited`: present only when the user then changed the text, with a voice command or by hand in the history. This is " +
 	"what the text was replaced with. A difference from `text` can be a corrected term, but it can also be " +
 	"a rewrite, a shorter version or a translation, so take from it only spellings of the same word.\n" +
 	"Notes without a raw recognition, such as notes the user typed and notes made by older versions of " +

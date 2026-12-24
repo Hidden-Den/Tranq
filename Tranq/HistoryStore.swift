@@ -13,13 +13,13 @@ struct TranscriptionItem: Identifiable, Codable, Hashable {
     var createdAt: Date? = Date()
     /// Почему текст вставлен без модели. Пусто, если модель ответила, и у заметок до 3.8.
     var fallbackReason: String?
-    /// Правка выделенного: каким текст был до неё. У правленой диктовки это текст после обработки,
+    /// Каким текст был до правки голосом или руками. У правленой диктовки это текст после обработки,
     /// поэтому рядом лежат все три: `spokenText`, `sourceText` и `text`. Без правки и до 3.9 пусто.
     var sourceText: String?
     /// Что попросили сделать с выделенным текстом.
     var command: String?
 
-    /// Показывать ли переключатель «Итог / Сказано»: только если сказанное отличается от итога.
+    /// Отличается ли сказанное от итога: тогда меню предлагает вставить его без обработки.
     var showsSpokenToggle: Bool {
         guard let spoken = spokenText?.trimmingCharacters(in: .whitespacesAndNewlines), !spoken.isEmpty else { return false }
         return spoken != text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -44,8 +44,22 @@ struct TranscriptionItem: Identifiable, Codable, Hashable {
         return item
     }
 
-    /// Диктовка, исправленная голосом.
-    var isEditedDictation: Bool { sourceText != nil && spokenText != nil }
+    /// Правка руками в истории. Обработанный текст диктовки остаётся рядом, а если его вернули, правки больше нет.
+    func withHandEdit(_ newText: String) -> TranscriptionItem {
+        var item = withText(newText)
+        guard keepsThreeTexts else { return item }
+        let processed = sourceText ?? text
+        item.sourceText = command == nil && processed == newText ? nil : processed
+        return item
+    }
+
+    /// Три текста ведутся с 24.12.2026. Более старые диктовки остаются как были, без лишних копий.
+    static let threeTextsSince = Date(timeIntervalSince1970: 1_798_059_600)
+
+    var keepsThreeTexts: Bool { isDictation && (createdAt.map { $0 >= Self.threeTextsSince } ?? false) }
+
+    /// Надиктованная заметка: в ней есть распознанные слова.
+    var isDictation: Bool { !(spokenText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     static let dateFormat = "dd.MM.yyyy, HH:mm"
 
@@ -397,7 +411,7 @@ final class HistoryStore: ObservableObject {
         guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
         let oldText = items[idx].text
         guard oldText != text else { return }
-        items[idx] = items[idx].withText(text)
+        items[idx] = items[idx].withHandEdit(text)
         if isSealed { seal(items[idx]) }
         DictionaryLearning.shared.learn(original: oldText, edited: text, noteId: id)
     }

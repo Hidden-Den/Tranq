@@ -114,8 +114,20 @@ public struct NumberNormalizer {
             resultTokens.append(text)
         }
         var i = 0
+        // Счёт подряд решает только этап 1: валидатор сравнивает числа, ему нужны цифры
+        let counts = keepLoneOne ? countingRuns(tokens) : []
 
         while i < tokens.count {
+            // 0. Счёт «раз, два, три» целиком словами: у «раз» нет цифры, и ряд вышел бы смешанным
+            if let count = counts.first(where: { $0.range.lowerBound == i }) {
+                for k in count.range {
+                    let value = valueOfWord(tokens[k].word.lowercased())
+                    emit(count.spelled ? tokens[k].raw : value.map { "\($0)\(tokens[k].trailingPunctuation)" } ?? tokens[k].raw, from: k)
+                }
+                i = count.range.upperBound
+                continue
+            }
+
             let token = tokens[i]
             let lower = token.word.lowercased()
 
@@ -192,6 +204,34 @@ public struct NumberNormalizer {
         return zip(separators, resultTokens).enumerated()
             .map { index, pair in index == 0 ? pair.1 : pair.0 + pair.1 }
             .joined()
+    }
+
+    // MARK: - Счёт подряд
+
+    /// Ряды счёта вслух от единицы: числа идут по одному и растут на один. С «раз» ряд остаётся
+    /// словами, с «один» весь пишется цифрами. Ряд короче трёх слов это обычная речь:
+    /// «ещё раз, два файла», «остался один, два ушли». «Раз, два» считается, только если это вся фраза.
+    private static func countingRuns(_ tokens: [Token]) -> [(range: Range<Int>, spelled: Bool)] {
+        var runs: [(range: Range<Int>, spelled: Bool)] = []
+        var start = 0
+        while start < tokens.count {
+            let first = tokens[start].word.lowercased()
+            guard first == "раз" || first == "один" else { start += 1; continue }
+            var end = start + 1
+            while end < tokens.count, units[tokens[end].word.lowercased()] ?? teens[tokens[end].word.lowercased()] == end - start + 1,
+                  !tokens[end].separator.contains(where: \.isNewline),
+                  !tokens[end - 1].trailingPunctuation.contains(where: ".?!…".contains) {
+                end += 1
+            }
+            let isWhole = start == 0 && end == tokens.count && end - start == 2
+            if end - start >= 3 || (isWhole && first == "раз") {
+                runs.append((start..<end, first == "раз"))
+                start = end
+            } else {
+                start += 1
+            }
+        }
+        return runs
     }
 
     // MARK: - Вспомогательные методы парсинга

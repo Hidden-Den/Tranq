@@ -100,6 +100,22 @@ extension OverlayResult {
               detail: String(localized: "Исходный текст на месте"), duration: noteDuration)
     }
 
+    /// Модель вернула выделенное как было.
+    static var unchanged: OverlayResult {
+        .init(kind: .warning, title: String(localized: "Ничего не изменилось"), duration: noteDuration)
+    }
+
+    static var composeFailed: OverlayResult {
+        .init(kind: .failure, title: String(localized: "Не удалось написать"),
+              detail: String(localized: "Попробуйте ещё раз"), duration: noteDuration)
+    }
+
+    /// Просьба не про новый текст: чаще всего забыли выделить то, что надо исправить.
+    static var nothingToWrite: OverlayResult {
+        .init(kind: .failure, title: String(localized: "Писать нечего"),
+              detail: String(localized: "Выделите текст или уточните просьбу"), duration: failureDuration)
+    }
+
     static var replaced: OverlayResult {
         .init(kind: .success, title: String(localized: "Заменено"), detail: String(localized: "⌘Z вернёт"), duration: noteDuration)
     }

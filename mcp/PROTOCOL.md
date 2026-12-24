@@ -27,7 +27,7 @@ Swift и Go следуют этому файлу буквально.
 | `create_pack` | `create_pack` | `{"title"}` | `{"id","title","created"}` |
 | `delete_pack` | `delete_pack` | `{"id"}` | `{"id","title","removed_words"}` |
 | `pack_words` | `list_pack_words` | `{"id"}` | `[{"spelling","variants":{"ru":[…],"en":[…]}}]`, оба языка всегда |
-| `dictations` | `list_dictations` | `{"limit":20}` | `[{"date","spoken","text"}]`, `date` — строка как в истории; `edited` — итог правки голосом, только если она была |
+| `dictations` | `list_dictations` | `{"limit":20}` | `[{"date","spoken","text"}]`, `date` — строка как в истории; `edited` — итог правки голосом или руками в истории, только если она была |
 
 Правила:
 
