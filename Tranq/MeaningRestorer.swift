@@ -76,7 +76,7 @@ enum MeaningRestorer {
             guard input[spoken[index].range.upperBound...].hasPrefix("?"),
                   matches[index] == nil, let before = matches[index - 2] else { continue }
             // Дальше в ответе идёт то же, что в речи. Иначе слова переставлены, и хвост разорвал бы предложение
-            guard matches[(index - 1)...].lazy.compactMap({ $0 }).first ?? written.count == before + 1 else { continue }
+            guard continues(after: before, tail: index, spoken: spoken, matches: matches, count: written.count) else { continue }
             // Модель могла поставить хвост сама, но в другом месте предложения
             let near = written[max(0, before - 8)..<min(written.count, before + 3)]
             guard !near.contains(where: { $0.key == "ли" || $0.key == "нет" }) else { continue }
@@ -94,6 +94,18 @@ enum MeaningRestorer {
             return result
         }
         return output
+    }
+
+    /// Идёт ли в ответе сразу за словом `before` то, что в речи шло за хвостом с «нет» на месте `tail`.
+    private static func continues(after before: Int, tail: Int, spoken: [Word], matches: [Int?], count: Int) -> Bool {
+        var next = tail + 1, expected = before + 1
+        if let joint = matches[tail - 1] {
+            // «экран и нет? И вообще» стало «экран, и вообще»: уцелевшее «и» от следующего предложения
+            guard joint == expected, next < spoken.count, spoken[next].key == spoken[tail - 1].key, matches[next] == nil else { return false }
+            next += 1
+            expected += 1
+        }
+        return (matches[next...].lazy.compactMap { $0 }.first ?? count) == expected
     }
 
     // MARK: - Вставки модели
@@ -116,11 +128,18 @@ enum MeaningRestorer {
 
     private static let quotes: Set<Character> = ["\"", "«", "»", "“", "”", "„"]
 
-    /// Прямая кавычка сразу после цифры это дюймы. Непарный знак тоже не цитата, такой ответ не трогается.
+    /// Прямая кавычка сразу после цифры это дюймы, если она не закрывает цитату. Непарный знак тоже
+    /// не цитата, такой ответ не трогается.
     private static func removingQuotes(_ text: String) -> String {
-        let found = text.indices.filter { index in
-            guard quotes.contains(text[index]) else { return false }
-            return text[index] != "\"" || index == text.startIndex || !text[text.index(before: index)].isNumber
+        var found: [String.Index] = []
+        var isOpen = false
+        for index in text.indices where quotes.contains(text[index]) {
+            if text[index] == "\"" {
+                let isInch = !isOpen && index > text.startIndex && text[text.index(before: index)].isNumber
+                if isInch { continue }
+                isOpen.toggle()
+            }
+            found.append(index)
         }
         guard found.count.isMultiple(of: 2) else { return text }
         var result = text
